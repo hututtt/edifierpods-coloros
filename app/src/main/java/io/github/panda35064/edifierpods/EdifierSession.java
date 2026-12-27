@@ -64,6 +64,11 @@ public final class EdifierSession {
     private static final long LEASE_QUEUED_TTL_MS = 600_000L;
     private static final long LEASE_OCCUPANCY_CHECK_MS = 3_500L;
     private static final long LEASE_QUEUED_EXEC_DELAY_MS = 1_500L;
+    // fork2: a write+readback that draws no frame at all means the other
+    // phone took the channel after we last owned it (stale OWNED).
+    private static final long LEASE_WRITE_CONFIRM_MS = 2_500L;
+    private static final long LEASE_LIVENESS_STALE_MS = 45_000L;
+    private static final long LEASE_LIVENESS_PROBE_GAP_MS = 20_000L;
 
     private static final int LEASE_CONNECTING = 0;
     private static final int LEASE_OWNED = 1;
@@ -119,6 +124,7 @@ public final class EdifierSession {
     private volatile byte[] queuedSetPayload;
     private volatile int queuedQueryCmd;
     private volatile long queuedExpiresAtMs;
+    private volatile long leaseLastProbeAtMs;
 
     private final EdifierFraming.StreamParser parser;
     private volatile int protoVersion;
@@ -1798,15 +1804,47 @@ public final class EdifierSession {
             queuedExpiresAtMs = SystemClock.uptimeMillis() + LEASE_QUEUED_TTL_MS;
             XposedCompat.log("Lease: queued intent cmd=0x" + String.format(Locale.US, "%02X", setCmd)
                     + " state=" + leaseState + " for " + state.mac);
-            leaseToast("另一台设备控制中，已排队，接管后生效");
+            leaseMarkQueued();
             leaseTakeover("manual");
             return;
         }
         workHandler.post(() -> {
-            if (sendFrame(setCmd, setPayload) && queryCmd > 0) {
+            long writeAtMs = SystemClock.uptimeMillis();
+            boolean sent = sendFrame(setCmd, setPayload);
+            if (sent && queryCmd > 0) {
                 workHandler.postDelayed(() -> sendFrame(queryCmd, EdifierProtocol.buildEmpty()), POST_SET_READBACK_MS);
             }
+            // fork2 write-confirmation watchdog: if neither the set nor its
+            // readback query draws any frame, our OWNED state is stale — the
+            // other phone took the channel and the headset silently ignores
+            // our writes. Queue the intent, surface it, and take over.
+            workHandler.postDelayed(() -> {
+                if (closed || yielded || leaseState != LEASE_OWNED) return;
+                if (leaseLastFrameAtMs > writeAtMs) return; // headset answered
+                XposedCompat.log("Lease: write unanswered cmd=0x"
+                        + String.format(Locale.US, "%02X", setCmd)
+                        + ", stale OWNED -> occupied for " + state.mac);
+                leaseState = LEASE_OCCUPIED;
+                queuedSetCmd = setCmd;
+                queuedSetPayload = setPayload;
+                queuedQueryCmd = queryCmd;
+                queuedExpiresAtMs = SystemClock.uptimeMillis() + LEASE_QUEUED_TTL_MS;
+                leaseMarkQueued();
+                closeSocketQuietly();
+                leaseTakeover("write-unanswered");
+            }, LEASE_WRITE_CONFIRM_MS);
         });
+    }
+
+    /** Surface queued/occupied to the module UI (toast from the Bluetooth
+     *  process is unreliable on ColorOS; the UI toasts on this event). */
+    private void leaseMarkQueued() {
+        synchronized (state) {
+            state.lastEvent = "OtherDeviceControlQueued";
+            state.updatedAtMs = System.currentTimeMillis();
+        }
+        emitState();
+        leaseToast("另一台设备控制中，已排队，接管后生效");
     }
 
     // ==================== Dual-device lease ====================
@@ -1823,8 +1861,37 @@ public final class EdifierSession {
             }
             if (music) {
                 leaseLastPlaybackAtMs = now;
-                if (!leaseWasMusicActive && !yielded && leaseState != LEASE_OWNED) {
-                    leaseTakeover("playback");
+                if (!yielded && leaseState != LEASE_OWNED) {
+                    // Rising edge, or still not owned while playing (covers
+                    // music already active when the session started).
+                    if (!leaseWasMusicActive || now - leaseLastProbeAtMs > LEASE_LIVENESS_PROBE_GAP_MS) {
+                        leaseLastProbeAtMs = now;
+                        leaseTakeover("playback");
+                    }
+                } else if (!yielded && leaseState == LEASE_OWNED
+                        && leaseLastFrameAtMs > 0
+                        && now - leaseLastFrameAtMs > LEASE_WRITE_CONFIRM_MS * 4
+                        && now - leaseLastProbeAtMs > LEASE_LIVENESS_PROBE_GAP_MS) {
+                    // fork2: playing but headset silent = stale OWNED (other
+                    // phone took the channel). Probe; silence -> occupied ->
+                    // takeover + queued feedback via write watchdog path.
+                    leaseLastProbeAtMs = now;
+                    final long probeAtMs = now;
+                    workHandler.post(() -> sendFrame(EdifierProtocol.CMD_ANC_QUERY,
+                            EdifierProtocol.buildEmpty()));
+                    workHandler.postDelayed(() -> {
+                        if (closed || yielded || leaseState != LEASE_OWNED) return;
+                        if (leaseLastFrameAtMs > probeAtMs) return;
+                        XposedCompat.log("Lease: playback probe unanswered -> occupied for " + state.mac);
+                        leaseState = LEASE_OCCUPIED;
+                        synchronized (state) {
+                            state.lastEvent = "OtherDeviceControl";
+                            state.updatedAtMs = System.currentTimeMillis();
+                        }
+                        emitState();
+                        closeSocketQuietly();
+                        leaseTakeover("playback-stale-owned");
+                    }, LEASE_OCCUPANCY_CHECK_MS);
                 }
             }
             leaseWasMusicActive = music;
@@ -1832,6 +1899,31 @@ public final class EdifierSession {
                     && now - leaseLastPlaybackAtMs > LEASE_IDLE_NO_PLAYBACK_MS
                     && now - leaseLastManualAtMs > LEASE_MANUAL_OVERRIDE_MS) {
                 leaseYieldIdle();
+            }
+            // fork2 liveness: OWNED but no frame for a while may mean the
+            // other phone took the channel behind our back. Probe with a
+            // query; silence confirms occupation before the user taps.
+            if (!yielded && !leaseParked && leaseState == LEASE_OWNED
+                    && leaseLastFrameAtMs > 0
+                    && now - leaseLastFrameAtMs > LEASE_LIVENESS_STALE_MS
+                    && now - leaseLastProbeAtMs > LEASE_LIVENESS_PROBE_GAP_MS) {
+                leaseLastProbeAtMs = now;
+                final long probeAtMs = now;
+                workHandler.post(() -> sendFrame(EdifierProtocol.CMD_ANC_QUERY,
+                        EdifierProtocol.buildEmpty()));
+                workHandler.postDelayed(() -> {
+                    if (closed || yielded || leaseParked || leaseState != LEASE_OWNED) return;
+                    if (leaseLastFrameAtMs > probeAtMs) return;
+                    XposedCompat.log("Lease: liveness probe unanswered -> occupied for " + state.mac);
+                    leaseState = LEASE_OCCUPIED;
+                    synchronized (state) {
+                        state.lastEvent = "OtherDeviceControl";
+                        state.updatedAtMs = System.currentTimeMillis();
+                    }
+                    emitState();
+                    closeSocketQuietly();
+                    scheduleReconnect();
+                }, LEASE_OCCUPANCY_CHECK_MS);
             }
         } catch (Throwable t) {
             XposedCompat.debug("Lease monitor error: " + t.getMessage());

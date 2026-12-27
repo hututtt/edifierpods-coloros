@@ -319,9 +319,23 @@ public class MainActivity extends Activity {
                 syncUiState();
                 return;
             }
+            // fork2: lease feedback arrives via state event; toast here in
+            // the UI process (Bluetooth-process toasts are unreliable).
+            try {
+                ConfigStore.HeadsetState s = ConfigStore.readGlobalState(MainActivity.this);
+                if (s != null && "OtherDeviceControlQueued".equals(s.lastEvent)
+                        && s.updatedAtMs != lastLeaseToastAtMs) {
+                    lastLeaseToastAtMs = s.updatedAtMs;
+                    Toast.makeText(MainActivity.this,
+                            "另一台设备控制中，已排队，接管后生效", Toast.LENGTH_LONG).show();
+                }
+            } catch (Throwable ignored) {
+            }
             refreshHeadsetStateUi();
         }
     };
+
+    private long lastLeaseToastAtMs;
 
     @Override
     protected void attachBaseContext(Context newBase) {
