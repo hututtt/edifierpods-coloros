@@ -248,6 +248,8 @@
     <string name="btn_update_download">Download Update APK</string>
     <string name="btn_update_open_repo">Open Repo</string>
     <string name="dialog_changelog_title">Changelog</string>
+    <string name="changelog_v1_1_2_title">v1.1.2</string>
+    <string name="changelog_v1_1_2_body" formatted="false">• Removed Integration-page entries duplicated in the home shortcut menu (both UIs; only Restore defaults remains)\n• Update notes now show the fork version history instead of upstream entries\n• Version numbers no longer carry the fork suffix</string>
     <string name="changelog_fork7_title">v1.1.1-fork7</string>
     <string name="changelog_fork7_body" formatted="false">• Deep fix for dual-device takeover: denser and wider release window, GATT window, continuous probing and intent confirmation, fewer steal-backs after takeover\n• Removed the credits list from the About page</string>
     <string name="changelog_fork6_title">v1.1.0-fork6</string>

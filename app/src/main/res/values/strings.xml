@@ -248,6 +248,8 @@
     <string name="btn_update_download">下載更新 APK</string>
     <string name="btn_update_open_repo">開啟倉庫頁面</string>
     <string name="dialog_changelog_title">更新日誌</string>
+    <string name="changelog_v1_1_2_title">v1.1.2</string>
+    <string name="changelog_v1_1_2_body" formatted="false">• 整合頁刪除與主頁右上角快捷菜單重複的條目（兩種介面都刪，只留恢復預設）\n• 更新說明換成本 fork 的版本歷史，刪上游硬編碼\n• 版本號不再帶 fork 後綴</string>
     <string name="changelog_fork7_title">v1.1.1-fork7</string>
     <string name="changelog_fork7_body" formatted="false">• 雙機接管深修：釋放窗口加密加寬，GATT 也開窗，持續探針與意圖確認，減少接管後被搶回\n• 關於頁刪除致謝列表</string>
     <string name="changelog_fork6_title">v1.1.0-fork6</string>

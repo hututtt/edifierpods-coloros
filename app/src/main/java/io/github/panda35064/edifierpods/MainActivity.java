@@ -3830,6 +3830,7 @@ public class MainActivity extends Activity {
         sheet.card.addView(scroll, scrollLp);
 
         int[] verTitles = new int[]{
+                R.string.changelog_v1_1_2_title,
                 R.string.changelog_fork7_title,
                 R.string.changelog_fork6_title,
                 R.string.changelog_fork5_title,
@@ -3839,6 +3840,7 @@ public class MainActivity extends Activity {
                 R.string.changelog_fork1_title
         };
         int[] verBodies = new int[]{
+                R.string.changelog_v1_1_2_body,
                 R.string.changelog_fork7_body,
                 R.string.changelog_fork6_body,
                 R.string.changelog_fork5_body,
