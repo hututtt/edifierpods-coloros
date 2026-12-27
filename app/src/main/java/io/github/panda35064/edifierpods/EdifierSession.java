@@ -49,11 +49,33 @@ public final class EdifierSession {
     private static final long POWER_OFF_GRACE_MS = 3000L;
     private static final long BLE_SCAN_COMPANION_MS = 3500L;
 
-    // ---- Dual-device control lease (fork; mirrors Xiaomi EdifierPods v0.7) ----
+    // ---- Dual-device control lease (fork3: manual tap is top priority) ----
     // The Edifier SPP control channel is single-owner across dual-device
     // connections: while the other phone holds it, this side's frames are
-    // silently ignored. Lease rule: operate/play here owns control, the
-    // idle side yields. Parameters must match the Xiaomi side.
+    // silently ignored, so nobody can steal it unilaterally. Shared
+    // mechanism with the Xiaomi side (parameters must match exactly):
+    //  - Holder opens a yield-window: after 12s owned it releases SPP for
+    //    ~3s, then reclaims (reconnect + handshake) if nobody took over.
+    //    UI renders cached state during the window: no flicker/events.
+    //    A failed reclaim means the other side took it -> OCCUPIED.
+    //  - Tapper force-takeover: any control tap queues the intent
+    //    (TTL 600s) and rebuilds the SPP handshake every 1s for 30s to
+    //    catch the holder's yield-window; on success the queued intent
+    //    executes immediately and is announced. After 30s it falls back
+    //    to the restrained 15/30/60s re-probe. Expected latency: a few
+    //    seconds, worst case ~15s (just missed a window).
+    //  - Manual override: 300s after a manual takeover this side still
+    //    opens yield-windows, but the other side's playback must not
+    //    steal back (enforced on the loser via suppression, below).
+    //  - Anti-pingpong: losing the channel in our own yield-window with
+    //    no manual tap here in the last 300s means the other side tapped
+    //    manually -> suppress local playback takeover for 300s. A local
+    //    tap breaks suppression at any time. After expiry, playback
+    //    priority resumes. Idle yield (180s no playback + 300s no
+    //    manual) is retained from fork1/fork2.
+    //  - A non-owner with no intent (no queued tap, no playback) must
+    //    NOT re-probe: any handshake landing in the holder's window
+    //    would steal the channel unintentionally.
     private static final long LEASE_MONITOR_MS = 10_000L;
     private static final long LEASE_REPROBE_MIN_MS = 15_000L;
     private static final long LEASE_REPROBE_MAX_MS = 60_000L;
@@ -61,9 +83,15 @@ public final class EdifierSession {
     private static final int LEASE_TAKEOVER_BURST_COUNT = 3;
     private static final long LEASE_IDLE_NO_PLAYBACK_MS = 180_000L;
     private static final long LEASE_MANUAL_OVERRIDE_MS = 300_000L;
+    private static final long LEASE_SUPPRESS_MS = 300_000L;
     private static final long LEASE_QUEUED_TTL_MS = 600_000L;
     private static final long LEASE_OCCUPANCY_CHECK_MS = 3_500L;
-    private static final long LEASE_QUEUED_EXEC_DELAY_MS = 1_500L;
+    private static final long LEASE_QUEUED_EXEC_DELAY_MS = 300L;
+    private static final long LEASE_YIELD_WINDOW_PERIOD_MS = 12_000L;
+    private static final long LEASE_YIELD_WINDOW_MS = 3_000L;
+    private static final long LEASE_FORCE_RETRY_MS = 1_000L;
+    private static final long LEASE_FORCE_DURATION_MS = 30_000L;
+    private static final long LEASE_LOG_RATE_MS = 60_000L;
     // fork2: a write+readback that draws no frame at all means the other
     // phone took the channel after we last owned it (stale OWNED).
     private static final long LEASE_WRITE_CONFIRM_MS = 2_500L;
@@ -74,6 +102,7 @@ public final class EdifierSession {
     private static final int LEASE_OWNED = 1;
     private static final int LEASE_OCCUPIED = 2;   // other device controls
     private static final int LEASE_YIELDED_IDLE = 3;
+    private static final int LEASE_YIELD_WINDOW = 4; // holder released SPP ~3s
 
     private static final String EDIFIER_GATT_SUFFIX = "-1a48-11e9-ab14-d663bd873d93";
     private static final UUID DEFAULT_READ_UUID = UUID.fromString("48090001-1a48-11e9-ab14-d663bd873d93");
@@ -125,6 +154,20 @@ public final class EdifierSession {
     private volatile int queuedQueryCmd;
     private volatile long queuedExpiresAtMs;
     private volatile long leaseLastProbeAtMs;
+    // fork3 yield-window / force-takeover / suppression state
+    private volatile int leaseYieldWindowGen;
+    private volatile int leaseYieldWindowPendingGen;
+    private volatile int leaseForceGen;
+    private volatile boolean leaseForceActive;
+    private volatile long leaseForceUntilMs;
+    private volatile long leaseForceIntentUntilMs;
+    private volatile boolean leaseReclaimAfterYieldWindow;
+    private volatile boolean leaseProbeOnlyHandshake;
+    private volatile long leaseManualOverrideUntilMs;
+    private volatile long leasePlaybackSuppressedUntilMs;
+    private volatile long leaseLastYieldLogAtMs = -LEASE_LOG_RATE_MS;
+    private volatile long leaseLastReclaimLogAtMs = -LEASE_LOG_RATE_MS;
+    private volatile long leaseLastSuppressedLogAtMs = -LEASE_LOG_RATE_MS;
 
     private final EdifierFraming.StreamParser parser;
     private volatile int protoVersion;
@@ -238,6 +281,12 @@ public final class EdifierSession {
 
     public void setYielded(boolean yield) {
         this.yielded = yield;
+        // Edifier Connect handover overrides the lease entirely.
+        leaseYieldWindowGen++;
+        leaseForceGen++;
+        leaseForceActive = false;
+        leaseReclaimAfterYieldWindow = false;
+        leaseProbeOnlyHandshake = false;
         if (yield) {
             XposedCompat.log("Yielding RFCOMM session to Edifier Connect for " + state.mac);
             closeSocketQuietly();
@@ -248,11 +297,16 @@ public final class EdifierSession {
             reconnectDelayMs = RECONNECT_BACKOFF_MIN_MS;
             workHandler.removeCallbacksAndMessages(null);
             workHandler.postDelayed(this::connectLoop, 600L);
+            // removeCallbacksAndMessages also killed the lease monitor.
+            workHandler.postDelayed(this::leaseMonitorTick, LEASE_MONITOR_MS);
         }
     }
 
     public void close() {
         closed = true;
+        leaseYieldWindowGen++;
+        leaseForceGen++;
+        leaseForceActive = false;
         workHandler.removeCallbacksAndMessages(null);
         closeSocketQuietly();
         try {
@@ -269,6 +323,9 @@ public final class EdifierSession {
     private void connectLoop() {
         if (closed || yielded || leaseParked) {
             return;
+        }
+        if (leaseState == LEASE_YIELD_WINDOW && !leaseForceActive) {
+            return; // reclaim timer drives the reconnect after the window
         }
         try {
             BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
@@ -316,19 +373,31 @@ public final class EdifierSession {
             }
         }
 
-        synchronized (state) {
-            state.lastEvent = "SPP";
-            state.updatedAtMs = System.currentTimeMillis();
+        // fork3: reclaim / force-takeover / re-probe attempts must not
+        // flicker the UI or spam events; cached state stays on screen
+        // until a frame confirms ownership (or occupation is declared).
+        boolean leaseAttempt = leaseReclaimAfterYieldWindow || leaseForceActive
+                || leaseState == LEASE_OCCUPIED;
+        if (!leaseAttempt) {
+            synchronized (state) {
+                state.lastEvent = "SPP";
+                state.updatedAtMs = System.currentTimeMillis();
+            }
+            emitState();
+            XposedCompat.log("Edifier RFCOMM connected to " + state.modelName + " (" + state.mac
+                    + ") proto=" + (protoVersion == EdifierFraming.PROTO_V1 ? "V1" : "V2")
+                    + " mask=0x" + String.format(Locale.US, "%02X", xorMask));
+        } else {
+            XposedCompat.debug("Lease: SPP attempt socket open for " + state.mac
+                    + " reclaim=" + leaseReclaimAfterYieldWindow
+                    + " force=" + leaseForceActive + " state=" + leaseState);
         }
-        emitState();
-
-        XposedCompat.log("Edifier RFCOMM connected to " + state.modelName + " (" + state.mac
-                + ") proto=" + (protoVersion == EdifierFraming.PROTO_V1 ? "V1" : "V2")
-                + " mask=0x" + String.format(Locale.US, "%02X", xorMask));
 
         leaseConnectStartedAtMs = SystemClock.uptimeMillis();
         final BluetoothSocket connectedSocket = s;
-        workHandler.postDelayed(() -> leaseOccupancyCheck(connectedSocket), LEASE_OCCUPANCY_CHECK_MS);
+        final long attemptStartMs = leaseConnectStartedAtMs;
+        workHandler.postDelayed(() -> leaseOccupancyCheck(connectedSocket, attemptStartMs),
+                LEASE_OCCUPANCY_CHECK_MS);
         startReader(s);
         if (pendingPowerOffAfterConnect) {
             pendingPowerOffAfterConnect = false;
@@ -340,7 +409,21 @@ public final class EdifierSession {
             }, 150L);
             return;
         }
-        scheduleInitialQueries();
+        if (leaseProbeOnlyHandshake) {
+            // fork3 reclaim/force attempt: a single ANC query (retried
+            // once if silent) proves ownership without a full init
+            // burst every cycle. Force success runs full init queries
+            // from handleFrame; reclaim keeps cached state + fresh ANC.
+            leaseProbeOnlyHandshake = false;
+            postSend(EdifierProtocol.CMD_ANC_QUERY, EdifierProtocol.buildEmpty(), 100L);
+            workHandler.postDelayed(() -> {
+                if (leaseLastFrameAtMs < attemptStartMs && s == socket) {
+                    sendFrame(EdifierProtocol.CMD_ANC_QUERY, EdifierProtocol.buildEmpty());
+                }
+            }, 600L);
+        } else {
+            scheduleInitialQueries();
+        }
     }
 
     private BluetoothSocket openSocketWithFallbacks(UUID uuid) {
@@ -472,13 +555,34 @@ public final class EdifierSession {
                         activeGatt = g;
                         activeWriteChar = writeChar;
                     }
-                    synchronized (state) {
-                        state.lastEvent = "BLE-GATT";
-                        state.updatedAtMs = System.currentTimeMillis();
+                    boolean leaseAttempt = leaseReclaimAfterYieldWindow || leaseForceActive
+                            || leaseState == LEASE_OCCUPIED;
+                    if (!leaseAttempt) {
+                        synchronized (state) {
+                            state.lastEvent = "BLE-GATT";
+                            state.updatedAtMs = System.currentTimeMillis();
+                        }
+                        emitState();
                     }
-                    emitState();
                     XposedCompat.log("Edifier BLE GATT ready on " + safeGetAddress(target));
-                    workHandler.postDelayed(EdifierSession.this::scheduleInitialQueries, 300L);
+                    if (leaseReclaimAfterYieldWindow || leaseState == LEASE_OCCUPIED) {
+                        // fork3: a reclaim/re-probe that falls back to
+                        // GATT still has to prove ownership; silence
+                        // -> OCCUPIED (force loop handles itself).
+                        leaseConnectStartedAtMs = SystemClock.uptimeMillis();
+                        final long attemptStartMs = leaseConnectStartedAtMs;
+                        workHandler.postDelayed(
+                                () -> leaseOccupancyCheck(null, attemptStartMs),
+                                LEASE_OCCUPANCY_CHECK_MS);
+                    }
+                    if (leaseProbeOnlyHandshake) {
+                        leaseProbeOnlyHandshake = false;
+                        workHandler.postDelayed(() -> sendFrame(
+                                EdifierProtocol.CMD_ANC_QUERY,
+                                EdifierProtocol.buildEmpty()), 300L);
+                    } else {
+                        workHandler.postDelayed(EdifierSession.this::scheduleInitialQueries, 300L);
+                    }
                 }
 
                 @Override
@@ -747,7 +851,18 @@ public final class EdifierSession {
 
     private void scheduleReconnect() {
         if (closed || yielded || leaseParked) return;
+        if (leaseState == LEASE_YIELD_WINDOW || leaseForceActive) {
+            return; // reclaim timer / force-takeover loop drives reconnects
+        }
         if (leaseState == LEASE_OCCUPIED) {
+            // fork3: re-probing without intent would steal the channel
+            // whenever an attempt lands in the holder's yield-window.
+            // Only a queued/manual intent or unsuppressed playback may
+            // re-probe (15/30/60s); otherwise park until tap/play.
+            if (!leaseHasTakeoverIntent()) {
+                leaseLogSuppressed("occupied, no takeover intent, parked (no re-probe)");
+                return;
+            }
             long delay = leaseReprobeDelayMs;
             leaseReprobeDelayMs = Math.min(LEASE_REPROBE_MAX_MS, leaseReprobeDelayMs * 2);
             XposedCompat.log("Lease: occupied by other device, re-probe in " + delay + "ms for " + state.mac);
@@ -952,14 +1067,39 @@ public final class EdifierSession {
 
     private void handleFrame(EdifierFraming.Frame f) {
         XposedCompat.debug("RX " + f.toHex());
-        leaseLastFrameAtMs = SystemClock.uptimeMillis();
+        long frameAtMs = SystemClock.uptimeMillis();
+        leaseLastFrameAtMs = frameAtMs;
         if (leaseState != LEASE_OWNED) {
+            boolean wasForce = leaseForceActive;
+            boolean wasReclaim = leaseReclaimAfterYieldWindow;
             leaseState = LEASE_OWNED;
             leaseParked = false;
             leaseReprobeDelayMs = LEASE_REPROBE_MIN_MS;
             leaseBurstLeft = 0;
-            XposedCompat.log("Lease: control owned for " + state.mac);
+            leaseForceActive = false;
+            leaseForceGen++;
+            leaseForceIntentUntilMs = 0L;
+            leaseReclaimAfterYieldWindow = false;
+            leaseYieldWindowGen++; // cancel any pending window/reclaim timer
+            if (wasForce) {
+                // Manual takeover won: 300s override (yield-windows still
+                // open; the loser's playback suppression protects it).
+                leaseManualOverrideUntilMs = frameAtMs + LEASE_MANUAL_OVERRIDE_MS;
+                leasePlaybackSuppressedUntilMs = 0L;
+                XposedCompat.log("Lease: force-takeover succeeded for " + state.mac
+                        + ", manual override 300s");
+                scheduleInitialQueries(); // refresh state the other side may have changed
+            } else if (wasReclaim) {
+                leaseLogReclaim("reclaim succeeded, control retained");
+            } else {
+                XposedCompat.log("Lease: control owned for " + state.mac);
+            }
+            leaseScheduleYieldWindow();
             workHandler.postDelayed(this::leaseExecuteQueued, LEASE_QUEUED_EXEC_DELAY_MS);
+        } else if (leaseYieldWindowPendingGen == 0 && socket != null) {
+            // Socket dropped/reconnected while leaseState stayed OWNED:
+            // make sure the yield-window cycle is running again.
+            leaseScheduleYieldWindow();
         }
         if (protoVersion == EdifierFraming.PROTO_AUTO && f.protocolVersion > 0) {
             protoVersion = f.protocolVersion;
@@ -1588,17 +1728,12 @@ public final class EdifierSession {
             state.updatedAtMs = System.currentTimeMillis();
         }
         emitState();
-        workHandler.post(() -> {
-            byte[] payload = EdifierProtocol.buildCustomEqSetBand(
-                    cg, customEqIndex, bandIdx, filterMode, freqHz, gainDb, qFactor);
-            boolean ok = sendFrame(EdifierProtocol.CMD_CUSTOM_EQ_SET, payload);
-            XposedCompat.debug("TX CustomEqSet G" + cg + " band=" + bandIdx
-                    + " freq=" + freqHz + " gain=" + gainDb + " Q=" + qFactor + " ok=" + ok);
-            if (ok) {
-                workHandler.postDelayed(() -> sendFrame(EdifierProtocol.CMD_CUSTOM_EQ_QUERY,
-                        EdifierProtocol.buildEmpty()), POST_SET_READBACK_MS);
-            }
-        });
+        byte[] payload = EdifierProtocol.buildCustomEqSetBand(
+                cg, customEqIndex, bandIdx, filterMode, freqHz, gainDb, qFactor);
+        XposedCompat.debug("TX CustomEqSet G" + cg + " band=" + bandIdx
+                + " freq=" + freqHz + " gain=" + gainDb + " Q=" + qFactor);
+        sendAndReadback(EdifierProtocol.CMD_CUSTOM_EQ_SET, payload,
+                EdifierProtocol.CMD_CUSTOM_EQ_QUERY);
     }
 
     public void resetCustomEq() {
@@ -1632,14 +1767,10 @@ public final class EdifierSession {
         emitState();
         disconnectExpected = true;
         expectedDisconnectUntilMs = SystemClock.uptimeMillis() + 5000L;
-        workHandler.post(() -> {
-            boolean ok = sendFrame(EdifierProtocol.CMD_HD_CODEC_SET, EdifierProtocol.buildHdCodecSet(g, mode));
-            XposedCompat.log("TX HD_CODEC_SET G" + g + " mode=" + mode + " ok=" + ok);
-            if (ok) {
-                workHandler.postDelayed(() -> sendFrame(EdifierProtocol.CMD_HD_CODEC_QUERY,
-                        EdifierProtocol.buildEmpty()), POST_SET_READBACK_MS);
-            }
-        });
+        XposedCompat.log("TX HD_CODEC_SET G" + g + " mode=" + mode);
+        sendAndReadback(EdifierProtocol.CMD_HD_CODEC_SET,
+                EdifierProtocol.buildHdCodecSet(g, mode),
+                EdifierProtocol.CMD_HD_CODEC_QUERY);
     }
 
     public void setMultipoint(boolean enabled) {
@@ -1664,8 +1795,8 @@ public final class EdifierSession {
     }
 
     public void setTapSetting(int optionType, int funcIndex, int childIndex) {
-        workHandler.post(() -> sendFrame(EdifierProtocol.CMD_TAP_SET,
-                EdifierProtocol.buildTapSet(optionType, funcIndex, childIndex)));
+        sendAndReadback(EdifierProtocol.CMD_TAP_SET,
+                EdifierProtocol.buildTapSet(optionType, funcIndex, childIndex), 0);
     }
 
     public void setTapSensitivity(int index) {
@@ -1758,9 +1889,17 @@ public final class EdifierSession {
         // Explicit user power-off must never be dropped by stale handover state
         yielded = false;
         leaseParked = false;
-        leaseLastManualAtMs = SystemClock.uptimeMillis();
+        leaseNoteManualTap();
         disconnectExpected = true;
         expectedDisconnectUntilMs = SystemClock.uptimeMillis() + POWER_OFF_GRACE_MS;
+        if (leaseState != LEASE_OWNED) {
+            // fork3: queue + force-takeover like any other control tap;
+            // executeQueued re-arms disconnectExpected when it fires.
+            leaseQueueIntent(EdifierProtocol.CMD_POWER_OFF, EdifierProtocol.buildEmpty(), 0);
+            leaseMarkQueued();
+            leaseForceTakeover("power-off");
+            return;
+        }
         workHandler.post(() -> {
             boolean hasLink;
             synchronized (socketLock) {
@@ -1780,32 +1919,32 @@ public final class EdifierSession {
     public void enterPairingMode() {
         disconnectExpected = true;
         expectedDisconnectUntilMs = SystemClock.uptimeMillis() + POWER_OFF_GRACE_MS;
-        workHandler.post(() -> sendFrame(EdifierProtocol.CMD_REPAIR, EdifierProtocol.buildEmpty()));
+        sendAndReadback(EdifierProtocol.CMD_REPAIR, EdifierProtocol.buildEmpty(), 0);
     }
 
     public void refreshAll() {
         if (closed || yielded) return;
-        leaseLastManualAtMs = SystemClock.uptimeMillis();
+        leaseNoteManualTap();
         if (leaseState != LEASE_OWNED) {
-            leaseTakeover("refresh");
+            leaseMarkQueued();
+            leaseForceTakeover("refresh");
             return;
         }
         scheduleInitialQueries();
     }
 
     private void sendAndReadback(final int setCmd, final byte[] setPayload, final int queryCmd) {
-        leaseLastManualAtMs = SystemClock.uptimeMillis();
+        leaseNoteManualTap();
         if (!closed && !yielded && leaseState != LEASE_OWNED) {
-            // Other device owns the SPP control channel (or we yielded idle):
-            // queue the latest intent, tell the user, and take over now.
-            queuedSetCmd = setCmd;
-            queuedSetPayload = setPayload;
-            queuedQueryCmd = queryCmd;
-            queuedExpiresAtMs = SystemClock.uptimeMillis() + LEASE_QUEUED_TTL_MS;
-            XposedCompat.log("Lease: queued intent cmd=0x" + String.format(Locale.US, "%02X", setCmd)
-                    + " state=" + leaseState + " for " + state.mac);
+            // fork3 manual top priority: queue the latest intent
+            // (TTL 600s), give immediate feedback, and force-takeover
+            // (1s handshake rebuilds for 30s) to catch the holder's
+            // yield-window — even if the other side is playing. This
+            // also covers tapping during our own yield-window: the
+            // first force attempt doubles as an immediate reclaim.
+            leaseQueueIntent(setCmd, setPayload, queryCmd);
             leaseMarkQueued();
-            leaseTakeover("manual");
+            leaseForceTakeover("manual");
             return;
         }
         workHandler.post(() -> {
@@ -1825,13 +1964,10 @@ public final class EdifierSession {
                         + String.format(Locale.US, "%02X", setCmd)
                         + ", stale OWNED -> occupied for " + state.mac);
                 leaseState = LEASE_OCCUPIED;
-                queuedSetCmd = setCmd;
-                queuedSetPayload = setPayload;
-                queuedQueryCmd = queryCmd;
-                queuedExpiresAtMs = SystemClock.uptimeMillis() + LEASE_QUEUED_TTL_MS;
+                leaseQueueIntent(setCmd, setPayload, queryCmd);
                 leaseMarkQueued();
                 closeSocketQuietly();
-                leaseTakeover("write-unanswered");
+                leaseForceTakeover("write-unanswered");
             }, LEASE_WRITE_CONFIRM_MS);
         });
     }
@@ -1844,7 +1980,84 @@ public final class EdifierSession {
             state.updatedAtMs = System.currentTimeMillis();
         }
         emitState();
-        leaseToast("另一台设备控制中，已排队，接管后生效");
+        leaseToast("正在接管控制…");
+    }
+
+    /** Any manual tap: breaks playback suppression, starts the 300s
+     *  manual-override clock, and counts as recent manual activity. */
+    private void leaseNoteManualTap() {
+        long now = SystemClock.uptimeMillis();
+        leaseLastManualAtMs = now;
+        leaseManualOverrideUntilMs = now + LEASE_MANUAL_OVERRIDE_MS;
+        if (leasePlaybackSuppressedUntilMs > now) {
+            XposedCompat.log("Lease: suppressed playback takeover broken by manual tap for "
+                    + state.mac);
+        }
+        leasePlaybackSuppressedUntilMs = 0L;
+    }
+
+    private void leaseQueueIntent(int setCmd, byte[] setPayload, int queryCmd) {
+        queuedSetCmd = setCmd;
+        queuedSetPayload = setPayload;
+        queuedQueryCmd = queryCmd;
+        queuedExpiresAtMs = SystemClock.uptimeMillis() + LEASE_QUEUED_TTL_MS;
+        XposedCompat.log("Lease: force-takeover queued intent cmd=0x"
+                + String.format(Locale.US, "%02X", setCmd)
+                + " state=" + leaseState + " for " + state.mac);
+    }
+
+    private boolean leaseIsSuppressed(long now) {
+        return leasePlaybackSuppressedUntilMs > now;
+    }
+
+    private boolean leaseIsMusicActive() {
+        try {
+            AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+            return am != null && am.isMusicActive();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /** Intent that justifies re-probing an occupied channel: a queued
+     *  tap, a manual force intent still inside its TTL, or unsuppressed
+     *  local playback. Without intent we park (see scheduleReconnect). */
+    private boolean leaseHasTakeoverIntent() {
+        long now = SystemClock.uptimeMillis();
+        if (queuedSetCmd >= 0 && now <= queuedExpiresAtMs) return true;
+        if (leaseForceIntentUntilMs > now) return true;
+        return !leaseIsSuppressed(now) && leaseIsMusicActive();
+    }
+
+    // Rate-limited lease logs (yield-window/reclaim fire every cycle).
+    private void leaseLogYieldWindow(String msg) {
+        long now = SystemClock.uptimeMillis();
+        if (now - leaseLastYieldLogAtMs >= LEASE_LOG_RATE_MS) {
+            leaseLastYieldLogAtMs = now;
+            XposedCompat.log("Lease: yield-window " + msg + " for " + state.mac);
+        } else {
+            XposedCompat.debug("Lease: yield-window " + msg + " for " + state.mac);
+        }
+    }
+
+    private void leaseLogReclaim(String msg) {
+        long now = SystemClock.uptimeMillis();
+        if (now - leaseLastReclaimLogAtMs >= LEASE_LOG_RATE_MS) {
+            leaseLastReclaimLogAtMs = now;
+            XposedCompat.log("Lease: reclaim " + msg + " for " + state.mac);
+        } else {
+            XposedCompat.debug("Lease: reclaim " + msg + " for " + state.mac);
+        }
+    }
+
+    private void leaseLogSuppressed(String msg) {
+        long now = SystemClock.uptimeMillis();
+        if (now - leaseLastSuppressedLogAtMs >= LEASE_LOG_RATE_MS) {
+            leaseLastSuppressedLogAtMs = now;
+            XposedCompat.log("Lease: suppressed " + msg + " for " + state.mac);
+        } else {
+            XposedCompat.debug("Lease: suppressed " + msg + " for " + state.mac);
+        }
     }
 
     // ==================== Dual-device lease ====================
@@ -1853,18 +2066,25 @@ public final class EdifierSession {
         if (closed) return;
         try {
             long now = SystemClock.uptimeMillis();
-            boolean music = false;
-            try {
-                AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
-                music = am != null && am.isMusicActive();
-            } catch (Throwable ignored) {
-            }
+            boolean music = leaseIsMusicActive();
             if (music) {
                 leaseLastPlaybackAtMs = now;
-                if (!yielded && leaseState != LEASE_OWNED) {
-                    // Rising edge, or still not owned while playing (covers
-                    // music already active when the session started).
-                    if (!leaseWasMusicActive || now - leaseLastProbeAtMs > LEASE_LIVENESS_PROBE_GAP_MS) {
+                if (!yielded && !leaseForceActive
+                        && (leaseState == LEASE_OCCUPIED || leaseState == LEASE_YIELDED_IDLE)) {
+                    if (leaseIsSuppressed(now)) {
+                        // fork3 anti-pingpong: the other side tapped
+                        // manually within the last 300s; playback here
+                        // must not steal back. Do not touch
+                        // leaseLastProbeAtMs so takeover fires on the
+                        // first tick after suppression expires. A local
+                        // tap breaks suppression immediately.
+                        leaseLogSuppressed("playback takeover suppressed until +"
+                                + (leasePlaybackSuppressedUntilMs - now) / 1000 + "s");
+                    } else if (!leaseWasMusicActive
+                            || now - leaseLastProbeAtMs > LEASE_LIVENESS_PROBE_GAP_MS) {
+                        // Rising edge, or still not owned while playing
+                        // (covers music already active at session start,
+                        // and playback priority resuming after expiry).
                         leaseLastProbeAtMs = now;
                         leaseTakeover("playback");
                     }
@@ -1884,13 +2104,13 @@ public final class EdifierSession {
                         if (leaseLastFrameAtMs > probeAtMs) return;
                         XposedCompat.log("Lease: playback probe unanswered -> occupied for " + state.mac);
                         leaseState = LEASE_OCCUPIED;
-                        synchronized (state) {
-                            state.lastEvent = "OtherDeviceControl";
-                            state.updatedAtMs = System.currentTimeMillis();
-                        }
-                        emitState();
+                        leaseMarkOccupied();
                         closeSocketQuietly();
-                        leaseTakeover("playback-stale-owned");
+                        if (!leaseIsSuppressed(SystemClock.uptimeMillis())) {
+                            leaseTakeover("playback-stale-owned");
+                        } else {
+                            leaseLogSuppressed("playback-stale-owned takeover suppressed");
+                        }
                     }, LEASE_OCCUPANCY_CHECK_MS);
                 }
             }
@@ -1903,6 +2123,8 @@ public final class EdifierSession {
             // fork2 liveness: OWNED but no frame for a while may mean the
             // other phone took the channel behind our back. Probe with a
             // query; silence confirms occupation before the user taps.
+            // (With fork3 yield-windows, reclaim handshakes refresh
+            // leaseLastFrameAtMs every cycle, so this rarely fires.)
             if (!yielded && !leaseParked && leaseState == LEASE_OWNED
                     && leaseLastFrameAtMs > 0
                     && now - leaseLastFrameAtMs > LEASE_LIVENESS_STALE_MS
@@ -1916,11 +2138,7 @@ public final class EdifierSession {
                     if (leaseLastFrameAtMs > probeAtMs) return;
                     XposedCompat.log("Lease: liveness probe unanswered -> occupied for " + state.mac);
                     leaseState = LEASE_OCCUPIED;
-                    synchronized (state) {
-                        state.lastEvent = "OtherDeviceControl";
-                        state.updatedAtMs = System.currentTimeMillis();
-                    }
-                    emitState();
+                    leaseMarkOccupied();
                     closeSocketQuietly();
                     scheduleReconnect();
                 }, LEASE_OCCUPANCY_CHECK_MS);
@@ -1934,9 +2152,26 @@ public final class EdifierSession {
         }
     }
 
+    private void leaseMarkOccupied() {
+        // Coalesce repeats; a queued force-takeover keeps its event so
+        // the UI does not flicker between queued and occupied.
+        synchronized (state) {
+            if ("OtherDeviceControl".equals(state.lastEvent)
+                    || "OtherDeviceControlQueued".equals(state.lastEvent)) {
+                return;
+            }
+            state.lastEvent = "OtherDeviceControl";
+            state.updatedAtMs = System.currentTimeMillis();
+        }
+        emitState();
+    }
+
     private void leaseYieldIdle() {
         leaseState = LEASE_YIELDED_IDLE;
         leaseParked = true;
+        leaseYieldWindowGen++;
+        leaseReclaimAfterYieldWindow = false;
+        leaseProbeOnlyHandshake = false;
         synchronized (state) {
             state.lastEvent = "YieldedIdle";
             state.updatedAtMs = System.currentTimeMillis();
@@ -1946,8 +2181,178 @@ public final class EdifierSession {
         closeSocketQuietly();
     }
 
-    private void leaseTakeover(String reason) {
+    // ==================== fork3 yield-window (holder) ====================
+
+    /** While OWNED over SPP, open a yield-window every 12s so a manual
+     *  tap on the other phone can take over within ~15s worst case.
+     *  Runs during the 300s manual override too. GATT transport has no
+     *  SPP window (fallback path only). */
+    private void leaseScheduleYieldWindow() {
+        if (closed || yielded || leaseParked || leaseState != LEASE_OWNED) return;
+        if (socket == null) return; // BLE GATT fallback: no SPP to release
+        final int gen = ++leaseYieldWindowGen;
+        leaseYieldWindowPendingGen = gen;
+        workHandler.postDelayed(() -> leaseStartYieldWindow(gen), LEASE_YIELD_WINDOW_PERIOD_MS);
+    }
+
+    private void leaseStartYieldWindow(final int gen) {
+        if (closed || yielded || leaseParked || gen != leaseYieldWindowGen) {
+            if (gen == leaseYieldWindowPendingGen) leaseYieldWindowPendingGen = 0;
+            return;
+        }
+        if (leaseState != LEASE_OWNED || socket == null) {
+            if (gen == leaseYieldWindowPendingGen) leaseYieldWindowPendingGen = 0;
+            return;
+        }
+        long now = SystemClock.uptimeMillis();
+        // Do not release mid-write: a tap inside the write-confirmation
+        // window defers the yield-window until the write is answered
+        // (or the watchdog declares stale OWNED and force-takes-over).
+        long sinceManual = now - leaseLastManualAtMs;
+        if (leaseLastManualAtMs > 0 && sinceManual < LEASE_WRITE_CONFIRM_MS) {
+            workHandler.postDelayed(() -> leaseStartYieldWindow(gen),
+                    LEASE_WRITE_CONFIRM_MS - sinceManual + 100L);
+            return;
+        }
+        if (disconnectExpected && now <= expectedDisconnectUntilMs) {
+            workHandler.postDelayed(() -> leaseStartYieldWindow(gen),
+                    LEASE_YIELD_WINDOW_PERIOD_MS);
+            return;
+        }
+        leaseState = LEASE_YIELD_WINDOW;
+        if (gen == leaseYieldWindowPendingGen) leaseYieldWindowPendingGen = 0;
+        leaseLogYieldWindow("releasing SPP for ~3s");
+        // No emitState: UI keeps rendering cached/last state, no
+        // flicker, no error, no event spam during the window.
+        closeSocketQuietly();
+        workHandler.postDelayed(() -> leaseReclaim(gen), LEASE_YIELD_WINDOW_MS);
+    }
+
+    private void leaseReclaim(final int gen) {
+        if (closed || yielded || leaseParked || gen != leaseYieldWindowGen) return;
+        if (leaseState != LEASE_YIELD_WINDOW) return; // tap/force already acted
+        long now = SystemClock.uptimeMillis();
+        // Idle-yield instead of reclaiming when nobody here is using it:
+        // frees the channel for good until local tap/playback.
+        if (!leaseIsMusicActive()
+                && now - leaseLastPlaybackAtMs > LEASE_IDLE_NO_PLAYBACK_MS
+                && now - leaseLastManualAtMs > LEASE_MANUAL_OVERRIDE_MS) {
+            leaseYieldIdle();
+            return;
+        }
+        leaseState = LEASE_CONNECTING;
+        leaseReclaimAfterYieldWindow = true;
+        leaseProbeOnlyHandshake = true;
+        leaseLogReclaim("reconnect + handshake after yield-window");
+        connectLoop();
+        // Success: handleFrame -> OWNED + next yield-window in 12s.
+        // Failure: leaseOccupancyCheck -> OCCUPIED (+ suppression).
+    }
+
+    /** We lost the channel in our own yield-window. With no manual tap
+     *  here in the last 300s, the other side must have tapped manually:
+     *  suppress local playback takeover for 300s (their manual
+     *  override). A local tap breaks suppression at any time. */
+    private void leaseOnLostInYieldWindow() {
+        long now = SystemClock.uptimeMillis();
+        if (leaseLastManualAtMs > 0
+                && now - leaseLastManualAtMs <= LEASE_MANUAL_OVERRIDE_MS) {
+            XposedCompat.log("Lease: yield-window lost but manual tap here "
+                    + (now - leaseLastManualAtMs) / 1000
+                    + "s ago, not suppressing playback for " + state.mac);
+            return;
+        }
+        leasePlaybackSuppressedUntilMs = now + LEASE_SUPPRESS_MS;
+        XposedCompat.log("Lease: suppressed playback takeover 300s "
+                + "(other device manual takeover inferred) for " + state.mac);
+    }
+
+    // ==================== fork3 force-takeover (tapper) ====================
+
+    /** Manual tap while not owned: rebuild the SPP handshake every 1s
+     *  for 30s to catch the holder's yield-window, then fall back to
+     *  15/30/60s re-probe while the queued intent (TTL 600s) lives. */
+    private void leaseForceTakeover(String reason) {
         if (closed || yielded) return;
+        long now = SystemClock.uptimeMillis();
+        leaseParked = false;
+        leasePlaybackSuppressedUntilMs = 0L; // manual tap breaks suppression
+        leaseForceIntentUntilMs = now + LEASE_QUEUED_TTL_MS;
+        if (leaseState == LEASE_YIELDED_IDLE || leaseState == LEASE_YIELD_WINDOW) {
+            leaseState = LEASE_CONNECTING;
+            leaseYieldWindowGen++; // cancel pending reclaim timer
+            leaseReclaimAfterYieldWindow = false;
+        }
+        if (leaseForceActive) {
+            leaseForceUntilMs = now + LEASE_FORCE_DURATION_MS; // new tap re-arms
+            XposedCompat.debug("Lease: force-takeover re-armed (" + reason + ") for " + state.mac);
+            return;
+        }
+        leaseForceActive = true;
+        leaseForceUntilMs = now + LEASE_FORCE_DURATION_MS;
+        final int gen = ++leaseForceGen;
+        XposedCompat.log("Lease: force-takeover start (" + reason
+                + "), 1s handshake rebuilds for 30s, " + state.mac);
+        workHandler.post(() -> leaseForceAttempt(gen));
+    }
+
+    private void leaseForceAttempt(final int gen) {
+        if (closed || yielded || !leaseForceActive || gen != leaseForceGen) return;
+        if (leaseState == LEASE_OWNED) {
+            leaseForceActive = false;
+            return;
+        }
+        long now = SystemClock.uptimeMillis();
+        if (now >= leaseForceUntilMs) {
+            leaseForceTimeout(gen);
+            return;
+        }
+        // Rebuild rather than write into a silent socket. connectLoop
+        // sends the init handshake; a frame within 1s means we caught
+        // the yield-window (handleFrame flips to OWNED and stops us).
+        closeSocketQuietly();
+        leaseProbeOnlyHandshake = true;
+        final long attemptStartMs = SystemClock.uptimeMillis();
+        connectLoop();
+        long elapsed = SystemClock.uptimeMillis() - attemptStartMs;
+        // ~1s cadence, but always leave >=500ms for the probe reply
+        // when the SPP connect itself was slow.
+        long waitMs = Math.max(500L, LEASE_FORCE_RETRY_MS - elapsed);
+        workHandler.postDelayed(() -> {
+            if (closed || yielded || !leaseForceActive || gen != leaseForceGen) return;
+            if (leaseState == LEASE_OWNED || leaseLastFrameAtMs > attemptStartMs) return;
+            XposedCompat.debug("Lease: force-takeover attempt unanswered, retrying for "
+                    + state.mac);
+            leaseForceAttempt(gen);
+        }, waitMs);
+    }
+
+    private void leaseForceTimeout(final int gen) {
+        if (gen != leaseForceGen) return;
+        leaseForceActive = false;
+        leaseForceGen++;
+        if (leaseState == LEASE_OWNED) return;
+        leaseState = LEASE_OCCUPIED;
+        XposedCompat.log("Lease: force-takeover 30s unanswered, falling back "
+                + "to 15/30/60s re-probe for " + state.mac);
+        leaseMarkOccupied();
+        closeSocketQuietly();
+        leaseReprobeDelayMs = LEASE_REPROBE_MIN_MS;
+        scheduleReconnect();
+    }
+
+    // ==================== playback takeover (fork1/fork2) ====================
+
+    private void leaseTakeover(String reason) {
+        if (closed || yielded || leaseForceActive) return;
+        if (leaseState == LEASE_YIELD_WINDOW || leaseState == LEASE_CONNECTING) {
+            return; // holder window/reclaim in progress; do not churn it
+        }
+        if (reason.startsWith("playback")
+                && leaseIsSuppressed(SystemClock.uptimeMillis())) {
+            leaseLogSuppressed("playback takeover (" + reason + ") suppressed");
+            return;
+        }
         leaseParked = false;
         if (leaseState == LEASE_YIELDED_IDLE) {
             leaseState = LEASE_CONNECTING;
@@ -1965,7 +2370,8 @@ public final class EdifierSession {
 
     private void leaseBurstRetry() {
         workHandler.postDelayed(() -> {
-            if (closed || yielded || leaseParked || leaseState == LEASE_OWNED) return;
+            if (closed || yielded || leaseParked || leaseState == LEASE_OWNED
+                    || leaseForceActive) return;
             if (leaseBurstLeft-- <= 0) return;
             XposedCompat.log("Lease: takeover burst retry left=" + leaseBurstLeft + " for " + state.mac);
             closeSocketQuietly();
@@ -1974,19 +2380,24 @@ public final class EdifierSession {
         }, LEASE_TAKEOVER_BURST_MS);
     }
 
-    private void leaseOccupancyCheck(BluetoothSocket s) {
+    private void leaseOccupancyCheck(BluetoothSocket s, long attemptStartMs) {
         if (closed || yielded || leaseParked) return;
-        if (s != socket) return; // superseded connection
-        if (leaseLastFrameAtMs >= leaseConnectStartedAtMs) return; // headset answered: owned
+        if (s != null && s != socket) return; // superseded connection
+        if (leaseLastFrameAtMs >= attemptStartMs) return; // headset answered: owned
+        if (leaseForceActive) return; // force loop retries every 1s itself
         // Socket connected but every handshake frame went unanswered:
-        // the other phone owns the SPP control channel.
+        // the other phone owns the SPP control channel. After a
+        // yield-window reclaim this also means we lost the channel in
+        // the window (anti-pingpong suppression may apply).
+        boolean lostInYieldWindow = leaseReclaimAfterYieldWindow;
+        leaseReclaimAfterYieldWindow = false;
         leaseState = LEASE_OCCUPIED;
-        synchronized (state) {
-            state.lastEvent = "OtherDeviceControl";
-            state.updatedAtMs = System.currentTimeMillis();
+        if (lostInYieldWindow) {
+            leaseOnLostInYieldWindow();
         }
-        emitState();
-        XposedCompat.log("Lease: handshake unanswered, other device controls " + state.mac);
+        leaseMarkOccupied();
+        XposedCompat.log("Lease: handshake unanswered, other device controls " + state.mac
+                + (lostInYieldWindow ? " (reclaim failed)" : ""));
         closeSocketQuietly();
         scheduleReconnect();
     }
@@ -2004,9 +2415,21 @@ public final class EdifierSession {
             return;
         }
         if (closed || yielded || leaseState != LEASE_OWNED) return;
-        XposedCompat.log("Lease: executing queued intent cmd=0x"
+        XposedCompat.log("Lease: force-takeover executing queued intent cmd=0x"
                 + String.format(Locale.US, "%02X", cmd) + " for " + state.mac);
+        // Announce takeover in the UI process (see MainActivity).
+        synchronized (state) {
+            state.lastEvent = "ForceTakeoverSucceeded";
+            state.updatedAtMs = System.currentTimeMillis();
+        }
+        emitState();
         workHandler.post(() -> {
+            if (cmd == EdifierProtocol.CMD_POWER_OFF
+                    || cmd == EdifierProtocol.CMD_REPAIR
+                    || cmd == EdifierProtocol.CMD_HD_CODEC_SET) {
+                disconnectExpected = true;
+                expectedDisconnectUntilMs = SystemClock.uptimeMillis() + POWER_OFF_GRACE_MS;
+            }
             if (sendFrame(cmd, payload) && query > 0) {
                 workHandler.postDelayed(() -> sendFrame(query, EdifierProtocol.buildEmpty()),
                         POST_SET_READBACK_MS);

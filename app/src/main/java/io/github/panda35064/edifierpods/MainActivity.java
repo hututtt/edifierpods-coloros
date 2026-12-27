@@ -319,15 +319,22 @@ public class MainActivity extends Activity {
                 syncUiState();
                 return;
             }
-            // fork2: lease feedback arrives via state event; toast here in
-            // the UI process (Bluetooth-process toasts are unreliable).
+            // fork2/fork3: lease feedback arrives via state event; toast
+            // here in the UI process (Bluetooth-process toasts are
+            // unreliable). Transition-based dedup: state updates keep
+            // carrying the same lastEvent with fresh timestamps.
             try {
                 ConfigStore.HeadsetState s = ConfigStore.readGlobalState(MainActivity.this);
-                if (s != null && "OtherDeviceControlQueued".equals(s.lastEvent)
-                        && s.updatedAtMs != lastLeaseToastAtMs) {
-                    lastLeaseToastAtMs = s.updatedAtMs;
-                    Toast.makeText(MainActivity.this,
-                            "另一台设备控制中，已排队，接管后生效", Toast.LENGTH_LONG).show();
+                if (s != null && s.lastEvent != null
+                        && !s.lastEvent.equals(lastLeaseEvent)) {
+                    lastLeaseEvent = s.lastEvent;
+                    if ("OtherDeviceControlQueued".equals(s.lastEvent)) {
+                        Toast.makeText(MainActivity.this,
+                                "正在接管控制…", Toast.LENGTH_LONG).show();
+                    } else if ("ForceTakeoverSucceeded".equals(s.lastEvent)) {
+                        Toast.makeText(MainActivity.this,
+                                "已接管控制", Toast.LENGTH_SHORT).show();
+                    }
                 }
             } catch (Throwable ignored) {
             }
@@ -335,7 +342,7 @@ public class MainActivity extends Activity {
         }
     };
 
-    private long lastLeaseToastAtMs;
+    private String lastLeaseEvent = "";
 
     @Override
     protected void attachBaseContext(Context newBase) {
