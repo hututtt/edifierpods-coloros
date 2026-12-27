@@ -262,8 +262,8 @@
     <string name="section_credits">作者与致谢</string>
     <string name="about_author_title">原作者：o永夜o (@nicochanyo)</string>
     <string name="about_author_summary">原项目作者与 ColorOS 系统整合 · 前往酷安主页</string>
-    <string name="about_developer_title">维护者：Panda君 (@Panda35064)</string>
-    <string name="about_developer_summary">漫步者协议适配与 ColorOS 共存版本 · 酷安主页 / GitHub 仓库</string>
+    <string name="about_developer_title">Fork 维护者：hututtt</string>
+    <string name="about_developer_summary">双设备租约二改 · 前往 GitHub 仓库 hututtt/edifierpods-coloros</string>
     <string name="maintainer_link_coolapk">酷安主页</string>
     <string name="maintainer_link_github">GitHub 仓库</string>
     <string name="credit_edifier_protocol_title">Panda35064 / edifier-protocol</string>

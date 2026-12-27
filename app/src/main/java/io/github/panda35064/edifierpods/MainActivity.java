@@ -89,7 +89,7 @@ import io.github.libxposed.service.XposedProvider;
 public class MainActivity extends Activity {
     private static final String STATE_TAB = "active_tab";
     private static final String KEY_LAST_SHOWN_CHANGELOG_VER = "last_shown_changelog_ver";
-    private static final String URL_GITHUB = "https://github.com/Panda35064/edifierpods-coloros";
+    private static final String URL_GITHUB = "https://github.com/hututtt/edifierpods-coloros";
     private static final String URL_GITHUB_RELEASES = URL_GITHUB + "/releases";
     private static final String URL_EDIFIER_PROTOCOL = "https://github.com/Panda35064/edifier-protocol";
     private static final String URL_UPSTREAM_SONYPODS_COLOROS = "https://github.com/nicochanyo/sonypods-coloros";
@@ -97,11 +97,7 @@ public class MainActivity extends Activity {
     private static final String URL_HUAWEIPODS = "https://github.com/ByteJuno/HuaweiPods-ColorOS";
     private static final String COOLAPK_DEEP_PREFIX = "coolmarket://u/";
     private static final String COOLAPK_WEB_PREFIX = "https://www.coolapk.com/u/";
-    private static final String LSPOSED_REPO_JSON_URL = "https://modules.lsposed.org/module/io.github.panda35064.edifierpods.json";
-    private static final String LSPOSED_REPO_PAGE_URL = "https://modules.lsposed.org/module/io.github.panda35064.edifierpods/";
-    private static final String GITHUB_LATEST_API_URL = "https://api.github.com/repos/Xposed-Modules-Repo/io.github.panda35064.edifierpods/releases/latest";
-    private static final String GITHUB_LSP_RELEASES_PAGE_URL = "https://github.com/Xposed-Modules-Repo/io.github.panda35064.edifierpods/releases";
-    private static final String GITHUB_SOURCE_LATEST_API_URL = "https://api.github.com/repos/Panda35064/edifierpods-coloros/releases/latest";
+                    private static final String GITHUB_SOURCE_LATEST_API_URL = "https://api.github.com/repos/hututtt/edifierpods-coloros/releases/latest";
     private static final String UID_AUTHOR = "25380289";
     private static final String UID_MAINTAINER = "3656913";
     private static final String ACTION_COLOROS_DETAIL_PANEL = "com.oplus.mydevices.ACTION_DEVICE_DETAILED_PANEL";
@@ -1288,20 +1284,7 @@ public class MainActivity extends Activity {
         View rowDev = findViewById(R.id.rowAboutDeveloper);
         if (rowDev != null) {
             CouiBottomSheet.trackTouchPoint(rowDev);
-            rowDev.setOnClickListener(v -> {
-                String[] opts = new String[]{
-                        getString(R.string.maintainer_link_coolapk),
-                        getString(R.string.maintainer_link_github)
-                };
-                CouiBottomSheet.showPopupMenu(this, v, CouiBottomSheet.Palette.fromModuleTheme(this),
-                        opts, -1, which -> {
-                            if (which == 0) {
-                                openCoolapkProfile(UID_MAINTAINER);
-                            } else if (which == 1) {
-                                openUrl(URL_GITHUB);
-                            }
-                        });
-            });
+            rowDev.setOnClickListener(v -> openUrl(URL_GITHUB));
         }
         findViewById(R.id.rowAboutAuthor).setOnClickListener(v -> openCoolapkProfile(UID_AUTHOR));
         View rowProto = findViewById(R.id.rowCreditEdifierProtocol);
@@ -4178,14 +4161,8 @@ public class MainActivity extends Activity {
     }
 
     private static RepoReleaseInfo fetchLatestReleaseFromRepo() {
-        RepoReleaseInfo fromLsp = fetchFromLsposedJson();
-        if (fromLsp != null) {
-            return fromLsp;
-        }
-        RepoReleaseInfo fromGhLsp = fetchFromGitHubApiFallback(GITHUB_LATEST_API_URL, GITHUB_LSP_RELEASES_PAGE_URL);
-        if (fromGhLsp != null) {
-            return fromGhLsp;
-        }
+        // Fork builds update from the fork repo only (hututtt/edifierpods-coloros);
+        // upstream LSPosed/Xposed-Modules-Repo releases are a different signature.
         return fetchFromGitHubApiFallback(GITHUB_SOURCE_LATEST_API_URL, URL_GITHUB_RELEASES);
     }
 
@@ -4242,61 +4219,6 @@ public class MainActivity extends Activity {
 
         out.versionCode = code;
         out.versionName = semver;
-    }
-
-    private static RepoReleaseInfo fetchFromLsposedJson() {
-        try {
-            String raw = httpGetText(LSPOSED_REPO_JSON_URL);
-            JSONObject root = new JSONObject(raw);
-            JSONArray releases = root.optJSONArray("releases");
-            if (releases == null || releases.length() == 0) {
-                return null;
-            }
-            JSONObject chosen = null;
-            for (int i = 0; i < releases.length(); i++) {
-                JSONObject r = releases.optJSONObject(i);
-                if (r != null && !r.optBoolean("isDraft", false) && !r.optBoolean("isPrerelease", false)) {
-                    chosen = r;
-                    break;
-                }
-            }
-            if (chosen == null) {
-                chosen = releases.optJSONObject(0);
-            }
-            if (chosen == null) {
-                return null;
-            }
-            RepoReleaseInfo info = new RepoReleaseInfo();
-            info.changelogRaw = chosen.optString("descriptionHTML", "");
-            info.isHtmlChangelog = true;
-            info.repoPageUrl = LSPOSED_REPO_PAGE_URL;
-            String chosenAssetName = "";
-            JSONArray assets = chosen.optJSONArray("releaseAssets");
-            if (assets != null && assets.length() > 0) {
-                for (int i = 0; i < assets.length(); i++) {
-                    JSONObject a = assets.optJSONObject(i);
-                    if (a == null) continue;
-                    String dl = a.optString("downloadUrl", "");
-                    String origDl = a.optString("originalDownloadUrl", "");
-                    String candidate = !dl.isEmpty() ? dl : origDl;
-                    if (!candidate.isEmpty()) {
-                        info.downloadUrl = candidate;
-                        chosenAssetName = a.optString("name", "");
-                        if (chosenAssetName.toLowerCase(Locale.ROOT).endsWith(".apk")) {
-                            break;
-                        }
-                    }
-                }
-            }
-            parseTagIntoInfo(
-                    chosen.optString("tagName", root.optString("latestRelease", "")),
-                    chosen.optString("name", ""),
-                    chosenAssetName,
-                    info);
-            return info;
-        } catch (Throwable ignored) {
-            return null;
-        }
     }
 
     private static RepoReleaseInfo fetchFromGitHubApiFallback(String apiUrl, String pageUrl) {

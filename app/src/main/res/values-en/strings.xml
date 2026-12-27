@@ -262,8 +262,8 @@
     <string name="section_credits">Credits</string>
     <string name="about_author_title">Original Author: o永夜o (@nicochanyo)</string>
     <string name="about_author_summary">Original author &amp; ColorOS integration · CoolApk profile</string>
-    <string name="about_developer_title">Maintainer: Panda君 (@Panda35064)</string>
-    <string name="about_developer_summary">Edifier protocol port &amp; coexistence · CoolApk / GitHub</string>
+    <string name="about_developer_title">Fork maintainer: hututtt</string>
+    <string name="about_developer_summary">Dual-device lease fork · Open GitHub repo hututtt/edifierpods-coloros</string>
     <string name="maintainer_link_coolapk">CoolApk Profile</string>
     <string name="maintainer_link_github">GitHub Repository</string>
     <string name="credit_edifier_protocol_title">Panda35064 / edifier-protocol</string>
