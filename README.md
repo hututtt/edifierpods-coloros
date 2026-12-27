@@ -124,14 +124,10 @@ aapt2/javac/D8/zipalign/apksigner 流程）。签名从环境变量读取，
 KS_PATH=/path/to/keystore KS_PASS=... KS_ALIAS=... ./build-fork.sh
 ```
 
-## 版本历史（fork）
+## 版本与更新日志
 
-| 版本 | 内容 |
-| --- | --- |
-| v1.0.2-fork1 | 双设备租约：闲置让出、播放/点按接管、被占排队 |
-| v1.0.3-fork2 | stale OWNED 修复：写后确认看门狗、存活探测、排队提示改 UI 显示 |
-| v1.0.4-fork3 | 手动点按最高优先级：yield-window + force-takeover、最后点按者赢 |
-| v1.0.5-fork4 | 窗口自愈、防抢回（窗口丢失进抑制）、点按推迟上限 |
+每个版本的改动写在对应 Release 的说明里，不再单独维护版本表：
+[https://github.com/hututtt/edifierpods-coloros/releases](https://github.com/hututtt/edifierpods-coloros/releases)
 
 ## 上游项目
 
