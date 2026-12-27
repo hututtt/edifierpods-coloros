@@ -3830,7 +3830,7 @@ public class MainActivity extends Activity {
         sheet.card.addView(scroll, scrollLp);
 
         int[] verTitles = new int[]{
-                R.string.changelog_v1_1_3_title,
+                R.string.changelog_v1_2_0_title,
                 R.string.changelog_v1_1_2_title,
                 R.string.changelog_fork7_title,
                 R.string.changelog_fork6_title,
@@ -3841,7 +3841,7 @@ public class MainActivity extends Activity {
                 R.string.changelog_fork1_title
         };
         int[] verBodies = new int[]{
-                R.string.changelog_v1_1_3_body,
+                R.string.changelog_v1_2_0_body,
                 R.string.changelog_v1_1_2_body,
                 R.string.changelog_fork7_body,
                 R.string.changelog_fork6_body,
@@ -3938,12 +3938,12 @@ public class MainActivity extends Activity {
             }
         } catch (Throwable ignored) {
         }
-        return "1.0.0";
+        return "1.2.0";
     }
 
     static String formatVerLabel(String ver) {
         if (ver == null || ver.trim().isEmpty()) {
-            return "v1.0.0";
+            return "v1.2.0";
         }
         String t = ver.trim();
         if (t.startsWith("v") || t.startsWith("V")) {
@@ -4185,7 +4185,7 @@ public class MainActivity extends Activity {
         String semver = extractFirstSemver(verCandidate);
         if (semver == null) semver = extractFirstSemver(tag);
         if (semver == null) semver = extractFirstSemver(name);
-        if (semver == null || semver.isEmpty()) semver = "1.0.0";
+        if (semver == null || semver.isEmpty()) semver = "1.2.0";
 
         out.versionCode = code;
         out.versionName = semver;

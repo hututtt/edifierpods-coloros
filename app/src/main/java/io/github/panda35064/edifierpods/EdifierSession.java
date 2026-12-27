@@ -71,7 +71,7 @@ public final class EdifierSession {
     //    and can miss every window forever). Blocking RFCOMM connect()
     //    is interrupted by a watchdog thread closing the candidate
     //    socket, so a hung connect can neither stretch the probe
-    //    cadence nor freeze the lease timers. Thread model (v1.1.3):
+    //    cadence nor freeze the lease timers. Thread model (v1.2.0):
     //    blocking connectLoop/probe attempts run ONLY on workHandler;
     //    every lease timer (yield-window open/close/reclaim, monitor
     //    watchdog, occupancy/intent/write-confirm deadlines) runs on
@@ -118,7 +118,7 @@ public final class EdifierSession {
     //    missing cycle, and the 2s monitor watchdog force-opens an
     //    overdue window / force-reclaims an overdue window close /
     //    re-kicks a stalled probe loop. Window open/close and
-    //    reclaim are logged on EVERY cycle (v1.1.3: no rate limit,
+    //    reclaim are logged on EVERY cycle (v1.2.0: no rate limit,
     //    no debug diversion -- silence must unambiguously mean the
     //    cycle is dead), and the monitor logs a lease-state summary
     //    every 30s so a stuck state is visible even between windows.
@@ -2455,7 +2455,7 @@ public final class EdifierSession {
     }
 
     // Window open/close and reclaim are logged on EVERY cycle
-    // (v1.1.3): no 30s rate limit and no debug diversion, so a
+    // (v1.2.0): no 30s rate limit and no debug diversion, so a
     // missing window line unambiguously means the cycle did not run.
     // Only the suppressed-parked line stays rate-limited (it can
     // repeat every monitor tick with no state change).

@@ -248,8 +248,8 @@
     <string name="btn_update_download">下載更新 APK</string>
     <string name="btn_update_open_repo">開啟倉庫頁面</string>
     <string name="dialog_changelog_title">更新日誌</string>
-    <string name="changelog_v1_1_3_title">v1.1.3</string>
-    <string name="changelog_v1_1_3_body" formatted="false">• 雙機接管修復：釋放窗口改持有 3s / 放開 7s，窗口定時器獨立執行緒運行，不再被阻塞的藍牙連接凍住\n• 接管執行後顯式重排窗口週期，窗口與租約狀態日誌完整保留便於定位</string>
+    <string name="changelog_v1_2_0_title">v1.2.0</string>
+    <string name="changelog_v1_2_0_body" formatted="false">• 雙機接管修復：釋放窗口改持有 3s / 放開 7s，窗口定時器獨立執行緒運行，不再被阻塞的藍牙連接凍住\n• 接管執行後顯式重排窗口週期，窗口與租約狀態日誌完整保留便於定位</string>
     <string name="changelog_v1_1_2_title">v1.1.2</string>
     <string name="changelog_v1_1_2_body" formatted="false">• 整合頁刪除與主頁右上角快捷菜單重複的條目（兩種介面都刪，只留恢復預設）\n• 更新說明換成本 fork 的版本歷史，刪上游硬編碼\n• 版本號不再帶 fork 後綴</string>
     <string name="changelog_fork7_title">v1.1.1</string>
