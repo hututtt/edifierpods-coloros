@@ -230,8 +230,6 @@ public class MainActivity extends Activity {
     private View rowPopupTheme;
     private TextView tvPopupThemeVal;
     private Switch swSuppressNativePairing;
-    private ImageView ivRootIcon;
-    private TextView tvRootStatus;
     private volatile boolean rootAvailable;
     private volatile boolean catalogSyncRunning;
 
@@ -442,9 +440,7 @@ public class MainActivity extends Activity {
                 updateNavIndicator(activeTab, activeTab, 0, false, false);
                 boolean darkNow = ConfigStore.isDarkThemeActive(this);
                 View b1 = findViewById(R.id.btnOpenNativePanel);
-                View b2 = findViewById(R.id.btnOpenNativePanelTab2);
                 if (b1 != null) ColorOsLivingFlowEngine.applyLuminousPillButton(b1, true, curAccent, darkNow, true);
-                if (b2 != null) ColorOsLivingFlowEngine.applyLuminousPillButton(b2, true, curAccent, darkNow, true);
                 syncUiState();
             }
             if (vAboutDynamicBg != null && activeTab == TAB_ABOUT && !LivingFlowUpdatePages.hasActiveStage(this)) {
@@ -1106,8 +1102,6 @@ public class MainActivity extends Activity {
         rowPopupTheme = findViewById(R.id.rowPopupTheme);
         tvPopupThemeVal = findViewById(R.id.tvPopupThemeVal);
         swSuppressNativePairing = findViewById(R.id.swSuppressNativePairing);
-        ivRootIcon = findViewById(R.id.ivRootIcon);
-        tvRootStatus = findViewById(R.id.tvRootStatus);
 
         bindSwitchRow(R.id.rowBridgeEnabled, swBridgeEnabled, v -> data.bridgeEnabled = v);
         bindSwitchRow(R.id.rowMyDevicesPanel, swMyDevicesPanel, v -> data.myDevicesPanel = v);
@@ -1124,13 +1118,6 @@ public class MainActivity extends Activity {
         }
         bindSwitchRow(R.id.rowSuppressNativePairing, swSuppressNativePairing, v -> data.suppressNativePairing = v);
 
-        findViewById(R.id.rowRootStatus).setOnClickListener(v -> refreshRootStatusAsync());
-        findViewById(R.id.rowRestartCore).setOnClickListener(v -> runScopeRestartCore());
-        findViewById(R.id.rowRestartCustom).setOnClickListener(v -> showCustomRestartScopeDialog());
-        findViewById(R.id.rowClearArtworkCache).setOnClickListener(v -> runClearArtworkCacheAndRestart());
-        findViewById(R.id.rowPreviewOpenPopup).setOnClickListener(v -> triggerPreviewOpenCasePopup());
-
-        findViewById(R.id.btnOpenNativePanelTab2).setOnClickListener(v -> openNativeColorOsPanel());
         findViewById(R.id.btnResetIntegration).setOnClickListener(v -> {
             ConfigStore.SettingsData def = ConfigStore.createDefaults();
             data.bridgeEnabled = def.bridgeEnabled;
@@ -2028,18 +2015,7 @@ public class MainActivity extends Activity {
     }
 
     private void refreshRootStatusAsync() {
-        if (tvRootStatus != null) {
-            tvRootStatus.setText(R.string.root_status_checking);
-        }
-        ScopeRestarter.checkRootAsync((ok, detail) -> {
-            rootAvailable = ok;
-            if (ivRootIcon != null) {
-                ivRootIcon.setImageResource(ok ? R.drawable.ic_status_active : R.drawable.ic_status_warn);
-            }
-            if (tvRootStatus != null) {
-                tvRootStatus.setText(ok ? R.string.root_status_ready : R.string.root_status_unavailable);
-            }
-        });
+        ScopeRestarter.checkRootAsync((ok, detail) -> rootAvailable = ok);
     }
 
     private void runScopeRestartCore() {
@@ -2662,13 +2638,12 @@ public class MainActivity extends Activity {
                 R.id.btnRefreshState,
                 R.id.btnOpenNativePanel,
                 R.id.btnApplyDefaults,
-                R.id.btnOpenNativePanelTab2,
                 R.id.btnResetIntegration
         };
         for (int id : primaryBtnIds) {
             View btn = findViewById(id);
             if (btn != null) {
-                boolean isColoredPrimary = (id == R.id.btnOpenNativePanel || id == R.id.btnOpenNativePanelTab2);
+                boolean isColoredPrimary = (id == R.id.btnOpenNativePanel);
                 LivingFlowEffects.TouchFeedback.attach(btn,
                         LivingFlowEffects.TouchFeedback.Profile.PRIMARY_BUTTON, dark, 999f, false, true);
                 ColorOsLivingFlowEngine.applyLuminousPillButton(btn, isColoredPrimary, accent, dark, true);
