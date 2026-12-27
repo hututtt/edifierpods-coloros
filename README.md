@@ -1,4 +1,7 @@
 <div id="top"></div>
+
+> **Fork 说明（hututtt）**：本仓库 fork 自 [Panda35064/edifierpods-coloros](https://github.com/Panda35064/edifierpods-coloros)，在其基础上增加了**双设备控制通道租约**：漫步者耳机的 SPP 控制通道同一时间只认一个主人，本 fork 让 ColorOS 侧在闲置（无本机播放且一段时间无手动操作）时主动让出通道，本机播放或点按控件时立即接管，被另一台占用时点按先排队、接管后自动执行，与小米侧的 EdifierPods 配合实现「哪边操作、主动权给哪边」。fork 版签名与原版不同，安装前需先卸载原版再装本版并重新勾选 LSPosed 作用域。以下为原项目 README，署名与 GPL-3.0 协议保留不变。
+
 <!--
 *** 感谢使用 EDIFIERPods ColorOS！
 *** 如果本项目对你有帮助，欢迎点一个 Star，或通过 Issue / Pull Request 一起完善更多漫步者机型适配。
