@@ -334,6 +334,11 @@ public class MainActivity extends Activity {
                     } else if ("ForceTakeoverSucceeded".equals(s.lastEvent)) {
                         Toast.makeText(MainActivity.this,
                                 "已接管控制", Toast.LENGTH_SHORT).show();
+                    } else if ("OtherDeviceControl".equals(s.lastEvent)) {
+                        // fork4: explicit occupied feedback (peer tapped
+                        // and took the channel in our yield-window).
+                        Toast.makeText(MainActivity.this,
+                                "另一台设备控制中", Toast.LENGTH_SHORT).show();
                     }
                 }
             } catch (Throwable ignored) {

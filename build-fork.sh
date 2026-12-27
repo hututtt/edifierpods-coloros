@@ -42,7 +42,7 @@ os.replace(tmp,apk)
 print("packaged")
 PY
 $BT/zipalign -f -p 4 build/unsigned.apk build/aligned.apk
-OUT=${OUT:-out/EdifierPods-ColorOS-fork-v1.0.4-fork3.apk}
+OUT=${OUT:-out/EdifierPods-ColorOS-fork-v1.0.5-fork4.apk}
 : "${KS_PATH:?请设置 KS_PATH 为签名 keystore 路径}"; : "${KS_PASS:?请设置 KS_PASS 为 keystore 口令}"
 $JAVA_HOME/bin/java -jar $BT/lib/apksigner.jar sign --ks "$KS_PATH" --ks-key-alias "${KS_ALIAS:-edifierpods}" --ks-pass "pass:$KS_PASS" --key-pass "pass:${KEY_PASS:-$KS_PASS}" --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out "$OUT" build/aligned.apk
 $JAVA_HOME/bin/java -jar $BT/lib/apksigner.jar verify --print-certs "$OUT" | head -5
