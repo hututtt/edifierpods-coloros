@@ -248,6 +248,8 @@
     <string name="btn_update_download">下载更新 APK</string>
     <string name="btn_update_open_repo">打开仓库页面</string>
     <string name="dialog_changelog_title">更新日志</string>
+    <string name="changelog_v1_1_3_title">v1.1.3</string>
+    <string name="changelog_v1_1_3_body" formatted="false">• 双机接管修复：释放窗口改持有 3s / 放开 7s，窗口定时器独立线程运行，不再被阻塞的蓝牙连接冻住\n• 接管执行后显式重排窗口周期，窗口与租约状态日志完整保留便于定位</string>
     <string name="changelog_v1_1_2_title">v1.1.2</string>
     <string name="changelog_v1_1_2_body" formatted="false">• 整合页删除与主页右上角快捷菜单重复的条目（两种界面都删，只留恢复默认）\n• 更新说明换成本 fork 的版本历史，删上游硬编码\n• 版本号不再带 fork 后缀</string>
     <string name="changelog_fork7_title">v1.1.1</string>

@@ -248,6 +248,8 @@
     <string name="btn_update_download">Download Update APK</string>
     <string name="btn_update_open_repo">Open Repo</string>
     <string name="dialog_changelog_title">Changelog</string>
+    <string name="changelog_v1_1_3_title">v1.1.3</string>
+    <string name="changelog_v1_1_3_body" formatted="false">• Dual-device takeover fix: yield window is now hold 3s / release 7s, and window timers run on a dedicated thread so a blocking Bluetooth connect can no longer freeze them\n• The window cycle is explicitly re-armed after a queued tap executes; window and lease-state logs are kept in full for diagnosis</string>
     <string name="changelog_v1_1_2_title">v1.1.2</string>
     <string name="changelog_v1_1_2_body" formatted="false">• Removed Integration-page entries duplicated in the home shortcut menu (both UIs; only Restore defaults remains)\n• Update notes now show the fork version history instead of upstream entries\n• Version numbers no longer carry the fork suffix</string>
     <string name="changelog_fork7_title">v1.1.1</string>
