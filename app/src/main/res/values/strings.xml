@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">EDIFIERPods ColorOS</string>
+    <string name="app_name">EDIFIERPods ColorOS fork</string>
     <string name="xposed_description">為 ColorOS 系統整合 漫步者耳機電量、降噪、開蓋彈窗與音量條控制</string>
 
     <!-- Bottom Navigation & Header -->
@@ -17,7 +17,7 @@
     <string name="quick_menu_switch_classic">切換為經典介面</string>
     <string name="quick_menu_toggle_monet">切換動態取色</string>
 
-    <string name="page_title_headset">EDIFIERPods ColorOS</string>
+    <string name="page_title_headset">EDIFIERPods ColorOS fork</string>
     <string name="page_subtitle_headset">電量狀態與附加功能</string>
     <string name="page_headset_sub_v2">即時電量、環境音微調與圖示設定</string>
     <string name="page_title_integration">系統整合</string>
