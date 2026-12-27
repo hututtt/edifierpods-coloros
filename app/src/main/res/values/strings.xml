@@ -261,21 +261,10 @@
     <string name="about_reset_all_title">重設全部設定</string>
     <string name="about_reset_all_summary">將模組與整合設定恢復為預設值</string>
 
-    <string name="section_credits">作者與致謝</string>
-    <string name="about_author_title">原作者：o永夜o (@nicochanyo)</string>
-    <string name="about_author_summary">原專案作者與 ColorOS 系統整合 · 前往酷安主頁</string>
     <string name="about_developer_title">Fork 維護者：hututtt</string>
     <string name="about_developer_summary">雙設備租約二改 · 前往 GitHub 倉庫 hututtt/edifierpods-coloros</string>
     <string name="maintainer_link_coolapk">酷安主頁</string>
     <string name="maintainer_link_github">GitHub 倉庫</string>
-    <string name="credit_edifier_protocol_title">Panda35064 / edifier-protocol</string>
-    <string name="credit_edifier_protocol_summary">漫步者協定規範與雲端裝置設定庫（MITNC-1.1）· 前往 GitHub</string>
-    <string name="credit_sonypods_coloros_title">nicochanyo / sonypods-coloros</string>
-    <string name="credit_sonypods_coloros_summary">上游 ColorOS 介面與系統 Hook 基礎架構</string>
-    <string name="credit_sonypods_title">Mercury000 / SonyPods</string>
-    <string name="credit_sonypods_summary">參考 Sony 耳機通訊與指令定義</string>
-    <string name="credit_huaweipods_title">ByteJuno / HuaweiPods-ColorOS</string>
-    <string name="credit_huaweipods_summary">參考 ColorOS 系統耳機整合架構</string>
 
     <!-- Dialogs & Toasts -->
     <string name="dialog_logs_title">狀態與診斷</string>

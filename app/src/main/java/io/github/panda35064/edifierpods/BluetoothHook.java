@@ -852,6 +852,14 @@ public final class BluetoothHook {
         Runnable task = () -> {
             sPendingSampleRateSync = null;
             if (!SESSIONS.containsKey(mac) || sHandoverActive) return;
+            // fork7: upstream HD-codec sample-rate auto-sync must not
+            // renegotiate A2DP while the other phone holds the control
+            // channel (or our yield-window is open): a codec switch can
+            // bounce A2DP, detach/rebuild the session and kill the
+            // yield-window cycle. It re-runs on the next state emit
+            // after we own the channel again (sync key not consumed).
+            EdifierSession leaseSession = SESSIONS.get(mac);
+            if (leaseSession == null || !leaseSession.isLeaseOwned()) return;
             BluetoothCodecStatus status = fetchCodecStatus(dev);
             if (status == null || status.getCodecConfig() == null) return;
             BluetoothCodecConfig cur = status.getCodecConfig();

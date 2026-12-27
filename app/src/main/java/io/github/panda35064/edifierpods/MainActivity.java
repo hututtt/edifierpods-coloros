@@ -91,15 +91,7 @@ public class MainActivity extends Activity {
     private static final String KEY_LAST_SHOWN_CHANGELOG_VER = "last_shown_changelog_ver";
     private static final String URL_GITHUB = "https://github.com/hututtt/edifierpods-coloros";
     private static final String URL_GITHUB_RELEASES = URL_GITHUB + "/releases";
-    private static final String URL_EDIFIER_PROTOCOL = "https://github.com/Panda35064/edifier-protocol";
-    private static final String URL_UPSTREAM_SONYPODS_COLOROS = "https://github.com/nicochanyo/sonypods-coloros";
-    private static final String URL_SONYPODS = "https://github.com/Mercury000/SonyPods";
-    private static final String URL_HUAWEIPODS = "https://github.com/ByteJuno/HuaweiPods-ColorOS";
-    private static final String COOLAPK_DEEP_PREFIX = "coolmarket://u/";
-    private static final String COOLAPK_WEB_PREFIX = "https://www.coolapk.com/u/";
                     private static final String GITHUB_SOURCE_LATEST_API_URL = "https://api.github.com/repos/hututtt/edifierpods-coloros/releases/latest";
-    private static final String UID_AUTHOR = "25380289";
-    private static final String UID_MAINTAINER = "3656913";
     private static final String ACTION_COLOROS_DETAIL_PANEL = "com.oplus.mydevices.ACTION_DEVICE_DETAILED_PANEL";
     private static final String PKG_MYDEVICES = "com.heytap.mydevices";
     private static final long SLIDER_SYNC_DELAY_MS = 250L;
@@ -330,6 +322,9 @@ public class MainActivity extends Activity {
                     } else if ("ForceTakeoverSucceeded".equals(s.lastEvent)) {
                         Toast.makeText(MainActivity.this,
                                 "已接管控制", Toast.LENGTH_SHORT).show();
+                    } else if ("TakeoverFailed".equals(s.lastEvent)) {
+                        Toast.makeText(MainActivity.this,
+                                "接管失败，另一台设备仍在控制", Toast.LENGTH_LONG).show();
                     } else if ("OtherDeviceControl".equals(s.lastEvent)) {
                         // fork4: explicit occupied feedback (peer tapped
                         // and took the channel in our yield-window).
@@ -1286,13 +1281,6 @@ public class MainActivity extends Activity {
             CouiBottomSheet.trackTouchPoint(rowDev);
             rowDev.setOnClickListener(v -> openUrl(URL_GITHUB));
         }
-        findViewById(R.id.rowAboutAuthor).setOnClickListener(v -> openCoolapkProfile(UID_AUTHOR));
-        View rowProto = findViewById(R.id.rowCreditEdifierProtocol);
-        if (rowProto != null) rowProto.setOnClickListener(v -> openUrl(URL_EDIFIER_PROTOCOL));
-        View rowUp = findViewById(R.id.rowCreditSonyPodsColorOs);
-        if (rowUp != null) rowUp.setOnClickListener(v -> openUrl(URL_UPSTREAM_SONYPODS_COLOROS));
-        findViewById(R.id.rowCreditSonyPods).setOnClickListener(v -> openUrl(URL_SONYPODS));
-        findViewById(R.id.rowCreditHuaweiPods).setOnClickListener(v -> openUrl(URL_HUAWEIPODS));
     }
 
     private interface BoolConsumer {
@@ -3798,15 +3786,6 @@ public class MainActivity extends Activity {
 
     private void openUrl(String url) {
         if (!tryStartView(url)) {
-            Toast.makeText(this, R.string.toast_open_link_failed, Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    private void openCoolapkProfile(String uid) {
-        if (tryStartView(COOLAPK_DEEP_PREFIX + uid)) {
-            return;
-        }
-        if (!tryStartView(COOLAPK_WEB_PREFIX + uid)) {
             Toast.makeText(this, R.string.toast_open_link_failed, Toast.LENGTH_SHORT).show();
         }
     }
