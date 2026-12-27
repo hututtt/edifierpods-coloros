@@ -250,19 +250,19 @@
     <string name="dialog_changelog_title">更新日志</string>
     <string name="changelog_v1_1_2_title">v1.1.2</string>
     <string name="changelog_v1_1_2_body" formatted="false">• 整合页删除与主页右上角快捷菜单重复的条目（两种界面都删，只留恢复默认）\n• 更新说明换成本 fork 的版本历史，删上游硬编码\n• 版本号不再带 fork 后缀</string>
-    <string name="changelog_fork7_title">v1.1.1-fork7</string>
+    <string name="changelog_fork7_title">v1.1.1</string>
     <string name="changelog_fork7_body" formatted="false">• 双机接管深修：释放窗口加密加宽，GATT 也开窗，持续探针与意图确认，减少接管后被抢回\n• 关于页删除致谢列表</string>
-    <string name="changelog_fork6_title">v1.1.0-fork6</string>
+    <string name="changelog_fork6_title">v1.1.0</string>
     <string name="changelog_fork6_body" formatted="false">• 合并上游 v1.0.2：LDAC / LHDC 高清编码、采样率协商、流体云两段式点击\n• 保留双设备控制通道租约</string>
-    <string name="changelog_fork5_title">v1.0.6-fork5</string>
+    <string name="changelog_fork5_title">v1.0.6</string>
     <string name="changelog_fork5_body" formatted="false">• 关于页链接与检查更新改指向 hututtt/edifierpods-coloros，点击跳转</string>
-    <string name="changelog_fork4_title">v1.0.5-fork4</string>
+    <string name="changelog_fork4_title">v1.0.5</string>
     <string name="changelog_fork4_body" formatted="false">• 修复接管后被抢回\n• 释放窗口自愈：窗口内丢通道视为对方接管，最后点按者赢</string>
-    <string name="changelog_fork3_title">v1.0.4-fork3</string>
+    <string name="changelog_fork3_title">v1.0.4</string>
     <string name="changelog_fork3_body" formatted="false">• 手动点按最高优先级，哪边点哪边接管</string>
-    <string name="changelog_fork2_title">v1.0.3-fork2</string>
+    <string name="changelog_fork2_title">v1.0.3</string>
     <string name="changelog_fork2_body" formatted="false">• 修复点按 / 播放不接管\n• 排队提示改界面显示</string>
-    <string name="changelog_fork1_title">v1.0.2-fork1</string>
+    <string name="changelog_fork1_title">v1.0.2</string>
     <string name="changelog_fork1_body" formatted="false">• 新增双设备 SPP 控制通道租约：播放 / 操作方拥有控制权，闲置让出，被占时排队\n• 签名与原版不同，需卸载原版后安装并重新勾选 LSPosed 作用域</string>
     <string name="about_debug_mode_title">详细调试日志</string>
     <string name="about_debug_mode_summary">在系统日志记录协议与 Hook 详细信息</string>

@@ -5,7 +5,7 @@
 [EdifierPods-HyperOS](https://github.com/hututtt/EdifierPods-HyperOS) 配套。
 
 📦 **下载**：一加/ColorOS 下本仓库 [Releases](https://github.com/hututtt/edifierpods-coloros/releases) 的
-`EdifierPods-ColorOS-fork-v*.apk`（别下原项目包，签名不同且无租约）；
+`EdifierPods-ColorOS-v*.apk`（别下原项目包，签名不同且无租约）；
 小米去 [hututtt/EdifierPods-HyperOS](https://github.com/hututtt/EdifierPods-HyperOS/releases) 下 `EdifierPods-v*.apk`。
 
 ## 二改要点（相对原项目）
@@ -65,12 +65,12 @@ KS_PATH=/path/to/keystore KS_PASS=... KS_ALIAS=... ./build-fork.sh
 与 [Releases](https://github.com/hututtt/edifierpods-coloros/releases) 说明、应用内更新说明同步：
 
 - **v1.1.2**：整合页删除与主页右上角快捷菜单重复的条目（两种界面都删，只留恢复默认）；更新说明换成本 fork 的版本历史，删上游硬编码。
-- **v1.1.1-fork7**：双机接管深修（释放窗口加密加宽）；关于页删致谢列表。
-- **v1.1.0-fork6**：合并上游 v1.0.2（LDAC/LHDC、采样率协商、流体云两段式点击），保留双设备租约。
-- **v1.0.6-fork5**：关于页链接与检查更新改指向本仓库，点击跳转。
-- **v1.0.5-fork4**：修复接管后被抢回；释放窗口自愈。
-- **v1.0.4-fork3**：手动点按最高优先级，哪边点哪边接管。
-- **v1.0.3-fork2**：修复点按/播放不接管；排队提示改界面显示。
-- **v1.0.2-fork1**：双设备控制通道租约。签名与原版不同，需卸载原版重勾作用域。
+- **v1.1.1**：双机接管深修（释放窗口加密加宽）；关于页删致谢列表。
+- **v1.1.0**：合并上游 v1.0.2（LDAC/LHDC、采样率协商、流体云两段式点击），保留双设备租约。
+- **v1.0.6**：关于页链接与检查更新改指向本仓库，点击跳转。
+- **v1.0.5**：修复接管后被抢回；释放窗口自愈。
+- **v1.0.4**：手动点按最高优先级，哪边点哪边接管。
+- **v1.0.3**：修复点按/播放不接管；排队提示改界面显示。
+- **v1.0.2**：双设备控制通道租约。签名与原版不同，需卸载原版重勾作用域。
 
 上游：[Panda35064/edifierpods-coloros](https://github.com/Panda35064/edifierpods-coloros)（GPL-3.0），本 fork 同协议发布。

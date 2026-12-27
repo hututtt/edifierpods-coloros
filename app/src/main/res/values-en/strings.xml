@@ -250,19 +250,19 @@
     <string name="dialog_changelog_title">Changelog</string>
     <string name="changelog_v1_1_2_title">v1.1.2</string>
     <string name="changelog_v1_1_2_body" formatted="false">• Removed Integration-page entries duplicated in the home shortcut menu (both UIs; only Restore defaults remains)\n• Update notes now show the fork version history instead of upstream entries\n• Version numbers no longer carry the fork suffix</string>
-    <string name="changelog_fork7_title">v1.1.1-fork7</string>
+    <string name="changelog_fork7_title">v1.1.1</string>
     <string name="changelog_fork7_body" formatted="false">• Deep fix for dual-device takeover: denser and wider release window, GATT window, continuous probing and intent confirmation, fewer steal-backs after takeover\n• Removed the credits list from the About page</string>
-    <string name="changelog_fork6_title">v1.1.0-fork6</string>
+    <string name="changelog_fork6_title">v1.1.0</string>
     <string name="changelog_fork6_body" formatted="false">• Merged upstream v1.0.2: LDAC / LHDC HD codecs, sample-rate negotiation, two-stage Fluid Cloud tap\n• Kept the dual-device control-channel lease</string>
-    <string name="changelog_fork5_title">v1.0.6-fork5</string>
+    <string name="changelog_fork5_title">v1.0.6</string>
     <string name="changelog_fork5_body" formatted="false">• About links and update check now point to hututtt/edifierpods-coloros</string>
-    <string name="changelog_fork4_title">v1.0.5-fork4</string>
+    <string name="changelog_fork4_title">v1.0.5</string>
     <string name="changelog_fork4_body" formatted="false">• Fixed being stolen back after takeover\n• Release-window self-healing: losing the channel inside the window counts as the other side taking over, last tap wins</string>
-    <string name="changelog_fork3_title">v1.0.4-fork3</string>
+    <string name="changelog_fork3_title">v1.0.4</string>
     <string name="changelog_fork3_body" formatted="false">• Manual tap has top priority: whichever side taps takes over</string>
-    <string name="changelog_fork2_title">v1.0.3-fork2</string>
+    <string name="changelog_fork2_title">v1.0.3</string>
     <string name="changelog_fork2_body" formatted="false">• Fixed tap / playback not taking over\n• Queue hint now shown in the UI</string>
-    <string name="changelog_fork1_title">v1.0.2-fork1</string>
+    <string name="changelog_fork1_title">v1.0.2</string>
     <string name="changelog_fork1_body" formatted="false">• Added dual-device SPP control-channel lease: the playing / operated side owns control, idle side yields, taps queue while occupied\n• Signed differently from the original: uninstall the original first, then reselect LSPosed scopes</string>
     <string name="about_debug_mode_title">Verbose Debug Logs</string>
     <string name="about_debug_mode_summary">Log detailed packet and hook traces</string>

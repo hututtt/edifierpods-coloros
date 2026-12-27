@@ -250,19 +250,19 @@
     <string name="dialog_changelog_title">更新日誌</string>
     <string name="changelog_v1_1_2_title">v1.1.2</string>
     <string name="changelog_v1_1_2_body" formatted="false">• 整合頁刪除與主頁右上角快捷菜單重複的條目（兩種介面都刪，只留恢復預設）\n• 更新說明換成本 fork 的版本歷史，刪上游硬編碼\n• 版本號不再帶 fork 後綴</string>
-    <string name="changelog_fork7_title">v1.1.1-fork7</string>
+    <string name="changelog_fork7_title">v1.1.1</string>
     <string name="changelog_fork7_body" formatted="false">• 雙機接管深修：釋放窗口加密加寬，GATT 也開窗，持續探針與意圖確認，減少接管後被搶回\n• 關於頁刪除致謝列表</string>
-    <string name="changelog_fork6_title">v1.1.0-fork6</string>
+    <string name="changelog_fork6_title">v1.1.0</string>
     <string name="changelog_fork6_body" formatted="false">• 合併上游 v1.0.2：LDAC / LHDC 高清編碼、取樣率協商、流體雲兩段式點擊\n• 保留雙設備控制通道租約</string>
-    <string name="changelog_fork5_title">v1.0.6-fork5</string>
+    <string name="changelog_fork5_title">v1.0.6</string>
     <string name="changelog_fork5_body" formatted="false">• 關於頁連結與檢查更新改指向 hututtt/edifierpods-coloros，點擊跳轉</string>
-    <string name="changelog_fork4_title">v1.0.5-fork4</string>
+    <string name="changelog_fork4_title">v1.0.5</string>
     <string name="changelog_fork4_body" formatted="false">• 修復接管後被搶回\n• 釋放窗口自癒：窗口內丟通道視為對方接管，最後點按者贏</string>
-    <string name="changelog_fork3_title">v1.0.4-fork3</string>
+    <string name="changelog_fork3_title">v1.0.4</string>
     <string name="changelog_fork3_body" formatted="false">• 手動點按最高優先級，哪邊點哪邊接管</string>
-    <string name="changelog_fork2_title">v1.0.3-fork2</string>
+    <string name="changelog_fork2_title">v1.0.3</string>
     <string name="changelog_fork2_body" formatted="false">• 修復點按 / 播放不接管\n• 排隊提示改介面顯示</string>
-    <string name="changelog_fork1_title">v1.0.2-fork1</string>
+    <string name="changelog_fork1_title">v1.0.2</string>
     <string name="changelog_fork1_body" formatted="false">• 新增雙設備 SPP 控制通道租約：播放 / 操作方擁有控制權，閒置讓出，被佔時排隊\n• 簽名與原版不同，需卸載原版後安裝並重新勾選 LSPosed 作用域</string>
     <string name="about_debug_mode_title">詳細除錯日誌</string>
     <string name="about_debug_mode_summary">於系統日誌記錄封包與 Hook 詳細資訊</string>
