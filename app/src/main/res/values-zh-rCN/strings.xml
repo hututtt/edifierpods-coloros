@@ -248,12 +248,20 @@
     <string name="btn_update_download">下载更新 APK</string>
     <string name="btn_update_open_repo">打开仓库页面</string>
     <string name="dialog_changelog_title">更新日志</string>
-    <string name="changelog_v102_title">v1.0.2</string>
-    <string name="changelog_v102_body" formatted="false">• 重构高清音频编码（LDAC / LHDC）协议与 18 组机型规则，适配 W820NB 臻品版等双编码机型，修复双设备互斥导致切编码意外进入配对模式的问题并新增确认提示\n• 修复部分机型（如一加 Pad Pro / ColorOS 17）切换 96kHz / 192kHz 后系统仍停留在 48kHz 的协商问题，新增系统 A2DP 采样率自动同步与实时协商状态显示\n• 优化「连接与音质」交互：归并 LDAC / LHDC 互斥开关，按需条件显示采样率；开启双设备连接自动关闭互斥协议，新增设备异常码中文提示\n• 升级 ColorOS 17 流体云交互：连接耳机先展开横幅后自动收起；点击小胶囊原生展开，点击展开卡打开一级控制卡并自动收起回胶囊（不销毁会话）\n• 收紧配对弹窗抑制边界并加固 SystemUI 挂钩范围，进一步提升日常稳定性</string>
-    <string name="changelog_v101_title">v1.0.1</string>
-    <string name="changelog_v101_body" formatted="false">• 对接独立协议与配置仓 Panda35064/edifier-protocol（catalog/v1/），新增 jsDelivr / Fastly / GitHub 三镜像并发竞速与 manifest.json SHA-256 秒级校验，支持产品目录、系列目录与 OUI／泛用 BLE UUID 过滤规则跨进程热重载\n• 老机型自动回填内置离线 WebP 官图、新机型按需拉取官方 OSS 缓存；热更新支持防抖状态提示与「已是最新配置」反馈\n• 完善 LSPosed / GitHub 双源模块检查更新，修复版本与构建号（bXXXX）解析及对比显示\n• 关于页「作者与致谢」新增 Panda35064 / edifier-protocol 仓库入口，并为维护者 Panda君提供酷安主页与 GitHub 仓库双入口</string>
-    <string name="changelog_v100_title">v1.0.0</string>
-    <string name="changelog_v100_body" formatted="false">• 首次发布 EDIFIERPods ColorOS v1.0.0 正式版，基于漫步者官方协议深度适配 EDIFIER Fit900NB Turbo，内置 359 款官方机型图标与 21 个产品系列资料，支持按能力位图动态展开多型号功能\n• 深度整合 ColorOS 原生耳机弹窗、一／二级详情页、流体云胶囊、控制中心电量与音量面板降噪控制，并与原版 SonyPods-ColorOS 完整隔离共存；对接 OPPO 欢律系统级空间音频设置页\n• 按 COUI 17 Living Flow 视觉规范重塑设置页与跨窗口毛玻璃下拉菜单、悬浮确认弹窗（含红色通透材质关机按钮）、平滑胶囊滑块与深浅色官方操控图示，一级面板精简保留快捷档位与头戴式「立即关机」\n• 支持降噪／环境声多档位与三段滑档、独立「开启耳机 LDAC 协议」开关与条件显示 LDAC 采样率（96kHz／44.1·48kHz）、蓝牙编码切换；适配发烧友 4 段参量自定义 EQ（仅开启发烧友模式时显示）\n• 同步官方 OUI 校验与 RSSI 阈值优化防误弹窗策略，并完善官方 Edifier Connect 自动让位、后台连接释放、分类手动指定型号与跨进程调试日志\n• 完善 OPPO 欢律空间音频双向联动：切换空间音频实时同步至耳机端并触发提示音，修复点击「开始试听」误报断开连接，以及返回「声音与降噪」页状态文本即时刷新\n• 修复「模式循环顺序」跨进程同步竞态确保音量面板与快捷切模即时生效；优化蓝牙发现／开盖弹窗实时追踪，已配对耳机自动回连时原地无缝刷新为已连接与电量卡片</string>
+    <string name="changelog_fork7_title">v1.1.1-fork7</string>
+    <string name="changelog_fork7_body" formatted="false">• 双机接管深修：释放窗口加密加宽，GATT 也开窗，持续探针与意图确认，减少接管后被抢回\n• 关于页删除致谢列表</string>
+    <string name="changelog_fork6_title">v1.1.0-fork6</string>
+    <string name="changelog_fork6_body" formatted="false">• 合并上游 v1.0.2：LDAC / LHDC 高清编码、采样率协商、流体云两段式点击\n• 保留双设备控制通道租约</string>
+    <string name="changelog_fork5_title">v1.0.6-fork5</string>
+    <string name="changelog_fork5_body" formatted="false">• 关于页链接与检查更新改指向 hututtt/edifierpods-coloros，点击跳转</string>
+    <string name="changelog_fork4_title">v1.0.5-fork4</string>
+    <string name="changelog_fork4_body" formatted="false">• 修复接管后被抢回\n• 释放窗口自愈：窗口内丢通道视为对方接管，最后点按者赢</string>
+    <string name="changelog_fork3_title">v1.0.4-fork3</string>
+    <string name="changelog_fork3_body" formatted="false">• 手动点按最高优先级，哪边点哪边接管</string>
+    <string name="changelog_fork2_title">v1.0.3-fork2</string>
+    <string name="changelog_fork2_body" formatted="false">• 修复点按 / 播放不接管\n• 排队提示改界面显示</string>
+    <string name="changelog_fork1_title">v1.0.2-fork1</string>
+    <string name="changelog_fork1_body" formatted="false">• 新增双设备 SPP 控制通道租约：播放 / 操作方拥有控制权，闲置让出，被占时排队\n• 签名与原版不同，需卸载原版后安装并重新勾选 LSPosed 作用域</string>
     <string name="about_debug_mode_title">详细调试日志</string>
     <string name="about_debug_mode_summary">在系统日志记录协议与 Hook 详细信息</string>
     <string name="about_view_logs_title">查看模块状态快照</string>

@@ -3830,14 +3830,22 @@ public class MainActivity extends Activity {
         sheet.card.addView(scroll, scrollLp);
 
         int[] verTitles = new int[]{
-                R.string.changelog_v102_title,
-                R.string.changelog_v101_title,
-                R.string.changelog_v100_title
+                R.string.changelog_fork7_title,
+                R.string.changelog_fork6_title,
+                R.string.changelog_fork5_title,
+                R.string.changelog_fork4_title,
+                R.string.changelog_fork3_title,
+                R.string.changelog_fork2_title,
+                R.string.changelog_fork1_title
         };
         int[] verBodies = new int[]{
-                R.string.changelog_v102_body,
-                R.string.changelog_v101_body,
-                R.string.changelog_v100_body
+                R.string.changelog_fork7_body,
+                R.string.changelog_fork6_body,
+                R.string.changelog_fork5_body,
+                R.string.changelog_fork4_body,
+                R.string.changelog_fork3_body,
+                R.string.changelog_fork2_body,
+                R.string.changelog_fork1_body
         };
         for (int i = 0; i < verTitles.length; i++) {
             addChangelogItem(list, pal, getString(verTitles[i]), getString(verBodies[i]), i < verTitles.length - 1);
